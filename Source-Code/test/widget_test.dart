@@ -166,17 +166,19 @@ void main() {
     await tester.pumpWidget(
       PaintPickerApp(
         state: state,
-        splashDuration: const Duration(milliseconds: 200),
+        splashDuration: const Duration(milliseconds: 300),
       ),
     );
 
-    // Splash renders Assetra logo and wordmark.
+    // Advance slightly so staggered splash logo, wordmark and loading bar render.
+    await tester.pump(const Duration(milliseconds: 140));
     expect(find.byKey(const Key('splash-screen')), findsOneWidget);
     expect(find.byKey(const Key('splash-assetra-logo')), findsOneWidget);
+    expect(find.byKey(const Key('splash-loading-bar')), findsOneWidget);
     expect(find.text('ASSETRA'), findsOneWidget);
 
     // Splash transitions to Login page after duration.
-    await tester.pump(const Duration(milliseconds: 250));
+    await tester.pump(const Duration(milliseconds: 220));
     await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('login-screen')), findsOneWidget);

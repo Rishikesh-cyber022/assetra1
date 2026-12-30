@@ -20,7 +20,7 @@ class PaintPickerApp extends StatefulWidget {
     super.key,
     required this.state,
     this.skipIntro = false,
-    this.splashDuration = const Duration(milliseconds: 1400),
+    this.splashDuration = const Duration(milliseconds: 1800),
   });
 
   final HomeState state;
