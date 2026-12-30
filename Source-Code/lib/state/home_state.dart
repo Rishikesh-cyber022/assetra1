@@ -13,12 +13,14 @@ class HomeState extends ChangeNotifier {
   static const _keyCustom = 'paint_picker.custom';
   static const _keySettings = 'paint_picker.settings';
   static const _keyAuth = 'paint_picker.auth';
+  static const _keyOnboarding = 'paint_picker.onboarding';
 
   PaintColor _selectedColor = kPaintCatalog.first;
   RoomKind _room = kRooms.first;
   Lighting _lighting = Lighting.day;
   bool _showTrim = true;
   bool _compare = false;
+  bool _hasSeenOnboarding = false;
   bool _isSignedIn = false;
   bool _isGuest = false;
   String? _userEmail;
@@ -32,6 +34,7 @@ class HomeState extends ChangeNotifier {
   Lighting get lighting => _lighting;
   bool get showTrim => _showTrim;
   bool get compare => _compare;
+  bool get hasSeenOnboarding => _hasSeenOnboarding;
   bool get isSignedIn => _isSignedIn;
   bool get isGuest => _isGuest;
   String? get userEmail => _userEmail;
@@ -112,6 +115,8 @@ class HomeState extends ChangeNotifier {
       }
     }
 
+    _hasSeenOnboarding = prefs.getBool(_keyOnboarding) ?? false;
+
     final authJson = prefs.getString(_keyAuth);
     if (authJson != null && authJson.isNotEmpty) {
       try {
@@ -127,6 +132,12 @@ class HomeState extends ChangeNotifier {
     }
 
     notifyListeners();
+  }
+
+  void completeOnboarding() {
+    _hasSeenOnboarding = true;
+    notifyListeners();
+    _persist();
   }
 
   void signIn(String email) {
@@ -291,6 +302,7 @@ class HomeState extends ChangeNotifier {
           'showTrim': _showTrim,
         }),
       );
+      await prefs.setBool(_keyOnboarding, _hasSeenOnboarding);
       await prefs.setString(
         _keyAuth,
         jsonEncode({

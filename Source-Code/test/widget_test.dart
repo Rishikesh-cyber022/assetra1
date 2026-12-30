@@ -177,10 +177,28 @@ void main() {
     expect(find.byKey(const Key('splash-loading-bar')), findsOneWidget);
     expect(find.text('ASSETRA'), findsOneWidget);
 
-    // Splash transitions to Login page after duration.
+    // Splash transitions to Onboarding pages on first launch.
     await tester.pump(const Duration(milliseconds: 220));
     await tester.pumpAndSettle();
 
+    expect(find.byKey(const Key('onboarding-screen')), findsOneWidget);
+    expect(find.text('Explore Shades &\nCustom Mixes'), findsOneWidget);
+    expect(find.byKey(const Key('onboarding-art-palette')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('onboarding-next')));
+    await tester.pumpAndSettle();
+    expect(find.text('Preview Any Room\nin Every Light'), findsOneWidget);
+    expect(find.byKey(const Key('onboarding-art-preview')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('onboarding-next')));
+    await tester.pumpAndSettle();
+    expect(find.text('Save Palettes\nRoom by Room'), findsOneWidget);
+    expect(find.byKey(const Key('onboarding-art-home')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('onboarding-get-started')));
+    await tester.pumpAndSettle();
+
+    expect(state.hasSeenOnboarding, isTrue);
     expect(find.byKey(const Key('login-screen')), findsOneWidget);
     expect(find.byKey(const Key('login-assetra-logo')), findsOneWidget);
 
@@ -202,7 +220,7 @@ void main() {
     expect(state.isSignedIn, isTrue);
     expect(state.userEmail, 'studio@assetra.app');
 
-    // Navigate to My Home and sign out back to LoginScreen.
+    // Navigate to My Home and sign out back to LoginScreen (not onboarding).
     await tester.tap(find.text('My Home'));
     await tester.pumpAndSettle();
     expect(find.text('studio@assetra.app'), findsOneWidget);
@@ -217,5 +235,27 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Explore colours'), findsOneWidget);
     expect(state.isGuest, isTrue);
+  });
+
+  testWidgets('onboarding skip navigates straight to login', (tester) async {
+    configurePhoneViewport(tester);
+    final state = HomeState();
+    await state.load();
+    await tester.pumpWidget(
+      PaintPickerApp(
+        state: state,
+        splashDuration: const Duration(milliseconds: 200),
+      ),
+    );
+
+    await tester.pump(const Duration(milliseconds: 250));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('onboarding-screen')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('onboarding-skip')));
+    await tester.pumpAndSettle();
+
+    expect(state.hasSeenOnboarding, isTrue);
+    expect(find.byKey(const Key('login-screen')), findsOneWidget);
   });
 }

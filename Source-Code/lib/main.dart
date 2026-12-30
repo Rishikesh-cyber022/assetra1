@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'screens/explore_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/my_home_screen.dart';
+import 'screens/onboarding_screen.dart';
 import 'screens/preview_screen.dart';
 import 'screens/splash_screen.dart';
 import 'state/home_state.dart';
@@ -74,6 +75,11 @@ class _PaintPickerAppState extends State<PaintPickerApp> {
               key: const ValueKey('splash'),
               duration: widget.splashDuration,
               onFinished: () => setState(() => _showSplash = false),
+            );
+          } else if (!widget.skipIntro && !widget.state.hasSeenOnboarding) {
+            body = OnboardingScreen(
+              key: const ValueKey('onboarding'),
+              onComplete: widget.state.completeOnboarding,
             );
           } else if (!widget.skipIntro && !widget.state.isSignedIn) {
             body = LoginScreen(
