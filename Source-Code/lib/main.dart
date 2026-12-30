@@ -1,14 +1,18 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'screens/add_color_screen.dart';
+import 'screens/community_screen.dart';
 import 'screens/explore_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/my_home_screen.dart';
 import 'screens/onboarding_screen.dart';
 import 'screens/preview_screen.dart';
+import 'screens/profile_screen.dart';
 import 'screens/splash_screen.dart';
 import 'services/auth_service.dart';
 import 'state/home_state.dart';
 import 'theme/app_theme.dart';
+import 'widgets/assetra_bottom_nav.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -71,7 +75,41 @@ class _PaintPickerAppState extends State<PaintPickerApp> {
     super.dispose();
   }
 
-  void _openPreview() => setState(() => _index = 1);
+  void _openPreview(BuildContext navContext) {
+    Navigator.of(navContext).push(
+      PageRouteBuilder<void>(
+        transitionDuration: const Duration(milliseconds: 280),
+        reverseTransitionDuration: const Duration(milliseconds: 220),
+        pageBuilder: (_, _, _) => PreviewScreen(state: widget.state),
+        transitionsBuilder: (_, animation, _, child) {
+          final curved = CurvedAnimation(
+            parent: animation,
+            curve: Curves.easeOutCubic,
+          );
+          return FadeTransition(
+            opacity: curved,
+            child: SlideTransition(
+              position: Tween<Offset>(
+                begin: const Offset(0.04, 0),
+                end: Offset.zero,
+              ).animate(curved),
+              child: child,
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  void _replayTour(BuildContext navContext) {
+    Navigator.of(navContext).push(
+      MaterialPageRoute<void>(
+        builder: (tourContext) => OnboardingScreen(
+          onComplete: () => Navigator.of(tourContext).pop(),
+        ),
+      ),
+    );
+  }
 
   Future<void> _signOut() async {
     await widget.authService.signOut();
@@ -110,8 +148,10 @@ class _PaintPickerAppState extends State<PaintPickerApp> {
               key: const ValueKey('main-shell'),
               index: _index,
               state: widget.state,
+              authService: widget.authService,
               onSelectTab: (index) => setState(() => _index = index),
-              onOpenPreview: _openPreview,
+              onOpenPreview: () => _openPreview(context),
+              onReplayTour: () => _replayTour(context),
               onSignOut: _signOut,
             );
           }
@@ -133,70 +173,55 @@ class _MainShell extends StatelessWidget {
     super.key,
     required this.index,
     required this.state,
+    required this.authService,
     required this.onSelectTab,
     required this.onOpenPreview,
+    required this.onReplayTour,
     required this.onSignOut,
   });
 
   final int index;
   final HomeState state;
+  final AuthService authService;
   final ValueChanged<int> onSelectTab;
   final VoidCallback onOpenPreview;
+  final VoidCallback onReplayTour;
   final VoidCallback onSignOut;
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: IndexedStack(
+      body: SmoothTabStack(
         index: index,
         children: [
-          ExploreScreen(
-            state: state,
-            onOpenPreview: onOpenPreview,
-          ),
-          PreviewScreen(state: state),
           MyHomeScreen(
             state: state,
             onOpenPreview: onOpenPreview,
             onSignOut: onSignOut,
           ),
+          ExploreScreen(
+            state: state,
+            onOpenPreview: onOpenPreview,
+          ),
+          AddColorScreen(
+            state: state,
+            onOpenPreview: onOpenPreview,
+          ),
+          CommunityScreen(
+            state: state,
+            onOpenPreview: onOpenPreview,
+          ),
+          ProfileScreen(
+            state: state,
+            authService: authService,
+            onSignOut: onSignOut,
+            onReplayTour: onReplayTour,
+          ),
         ],
       ),
-      bottomNavigationBar: DecoratedBox(
-        decoration: const BoxDecoration(
-          color: AppColors.ivoryCard,
-          border: Border(
-            top: BorderSide(color: AppColors.hairline, width: 1),
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: Color(0x0A173326),
-              blurRadius: 16,
-              offset: Offset(0, -4),
-            ),
-          ],
-        ),
-        child: NavigationBar(
-          selectedIndex: index,
-          onDestinationSelected: onSelectTab,
-          destinations: const [
-            NavigationDestination(
-              icon: Icon(Icons.palette_outlined),
-              selectedIcon: Icon(Icons.palette_rounded),
-              label: 'Explore',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.weekend_outlined),
-              selectedIcon: Icon(Icons.weekend_rounded),
-              label: 'Preview',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.favorite_border_rounded),
-              selectedIcon: Icon(Icons.favorite_rounded),
-              label: 'My Home',
-            ),
-          ],
-        ),
+      bottomNavigationBar: AssetraBottomNavBar(
+        selectedIndex: index,
+        onSelected: onSelectTab,
       ),
     );
   }

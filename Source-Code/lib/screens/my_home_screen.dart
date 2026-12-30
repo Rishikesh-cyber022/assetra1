@@ -6,6 +6,7 @@ import '../theme/app_theme.dart';
 import '../widgets/assetra_logo.dart';
 import '../widgets/atelier_components.dart';
 import '../widgets/color_swatch.dart';
+import '../widgets/room_preview.dart';
 
 /// Overview of the colours assigned to rooms, plus favourites and custom mixes.
 class MyHomeScreen extends StatelessWidget {
@@ -156,6 +157,65 @@ class MyHomeScreen extends StatelessWidget {
                       );
                     },
                   ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 20),
+
+          // Live Room Studio shortcut card
+          AtelierCard(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                RoomPreview(
+                  room: state.room,
+                  color: state.selectedColor,
+                  lighting: state.lighting,
+                  showTrim: state.showTrim,
+                  height: 126,
+                  compact: true,
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    ColorDot(color: state.selectedColor.color, size: 32),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Active Visualiser · ${state.room.name}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontSize: 14.5,
+                              color: AppColors.forestDeep,
+                            ),
+                          ),
+                          Text(
+                            '${state.selectedColor.name} · ${state.lighting.label}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    FilledButton.tonalIcon(
+                      key: const Key('home-open-preview'),
+                      onPressed: onOpenPreview,
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppColors.sageTint,
+                        foregroundColor: AppColors.forestDeep,
+                      ),
+                      icon: const Icon(Icons.visibility_outlined, size: 17),
+                      label: const Text('Preview'),
+                    ),
+                  ],
                 ),
               ],
             ),

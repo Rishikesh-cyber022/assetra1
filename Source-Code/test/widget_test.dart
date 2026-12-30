@@ -88,6 +88,13 @@ void main() {
     await tester.pumpWidget(PaintPickerApp(state: state, skipIntro: true));
     await tester.pumpAndSettle();
 
+    // Lands on Home tab inside 5-tab navigation bar.
+    expect(find.byKey(const Key('assetra-bottom-nav')), findsOneWidget);
+    expect(find.text('My Home'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('nav-tab-explore')));
+    await tester.pumpAndSettle();
+
     expect(find.text('Explore colours'), findsOneWidget);
     expect(find.text('Alabaster'), findsOneWidget);
     expect(find.byKey(const Key('assetra-logo-mark')), findsWidgets);
@@ -104,7 +111,10 @@ void main() {
     await tester.tap(find.byKey(const Key('save-room-color')));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('My Home'));
+    await tester.tap(find.byKey(const Key('preview-back')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('nav-tab-home')));
     await tester.pumpAndSettle();
 
     expect(find.text('1/6'), findsOneWidget);
@@ -116,6 +126,9 @@ void main() {
     final state = HomeState();
     await state.load();
     await tester.pumpWidget(PaintPickerApp(state: state, skipIntro: true));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('nav-tab-explore')));
     await tester.pumpAndSettle();
 
     await tester.tap(find.byTooltip('Create custom colour'));
@@ -172,6 +185,9 @@ void main() {
     await tester.pumpWidget(PaintPickerApp(state: state, skipIntro: true));
     await tester.pumpAndSettle();
 
+    await tester.tap(find.byKey(const Key('nav-tab-explore')));
+    await tester.pumpAndSettle();
+
     // Filter by family and search query.
     await tester.tap(find.text('Warm'));
     await tester.pumpAndSettle();
@@ -194,9 +210,10 @@ void main() {
     await tester.tap(find.byKey(const Key('save-room-color')));
     await tester.pumpAndSettle();
 
-    // Pick a different colour via CustomColorDialog using hex input (no double #).
-    await tester.tap(find.text('Explore'));
+    await tester.tap(find.byKey(const Key('preview-back')));
     await tester.pumpAndSettle();
+
+    // Pick a different colour via CustomColorDialog using hex input (no double #).
     await tester.tap(find.byTooltip('Create custom colour'));
     await tester.pumpAndSettle();
 
@@ -209,16 +226,74 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(state.selectedColor.hex, '#C69C43');
-    await tester.drag(
-      find.byKey(const Key('preview-scroll')),
-      const Offset(0, 900),
-    );
-    await tester.pumpAndSettle();
     expect(find.text('Compare'), findsOneWidget);
 
     await tester.tap(find.text('Compare'));
     await tester.pumpAndSettle();
     expect(find.text('Comparing'), findsOneWidget);
+  });
+
+  testWidgets('5-tab bottom navigation transitions smoothly across all screens',
+      (tester) async {
+    configurePhoneViewport(tester);
+    final state = HomeState();
+    await state.load();
+    await tester.pumpWidget(PaintPickerApp(state: state, skipIntro: true));
+    await tester.pumpAndSettle();
+
+    // 1. Home tab
+    expect(find.byKey(const Key('nav-tab-home')), findsOneWidget);
+    expect(find.byKey(const Key('nav-tab-explore')), findsOneWidget);
+    expect(find.byKey(const Key('nav-tab-add')), findsOneWidget);
+    expect(find.byKey(const Key('nav-tab-community')), findsOneWidget);
+    expect(find.byKey(const Key('nav-tab-profile')), findsOneWidget);
+    expect(find.text('My Home'), findsOneWidget);
+
+    // 2. Explore tab
+    await tester.tap(find.byKey(const Key('nav-tab-explore')));
+    await tester.pumpAndSettle();
+    expect(find.text('Explore colours'), findsOneWidget);
+
+    // 3. Add tab (mix a shade inline and preview it)
+    await tester.tap(find.byKey(const Key('nav-tab-add')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('add-color-screen')), findsOneWidget);
+    expect(find.text('Mix a Shade'), findsOneWidget);
+
+    await tester.enterText(
+      find.byKey(const Key('add-color-name')),
+      'Forest Velvet',
+    );
+    await tester.drag(find.byType(ListView).first, const Offset(0, -500));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('add-color-submit')));
+    await tester.pumpAndSettle();
+    expect(find.text('Wall Preview'), findsOneWidget);
+    expect(state.selectedColor.name, 'Forest Velvet');
+
+    await tester.tap(find.byKey(const Key('preview-back')));
+    await tester.pumpAndSettle();
+
+    // 4. Community tab
+    await tester.tap(find.byKey(const Key('nav-tab-community')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('community-screen')), findsOneWidget);
+    expect(find.text('Community Lookbook'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('community-try-botanical-study')));
+    await tester.pumpAndSettle();
+    expect(find.text('Wall Preview'), findsOneWidget);
+    expect(state.selectedColor.id, 'deep-teal');
+    expect(state.room.id, 'office');
+
+    await tester.tap(find.byKey(const Key('preview-back')));
+    await tester.pumpAndSettle();
+
+    // 5. Profile tab
+    await tester.tap(find.byKey(const Key('nav-tab-profile')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('profile-screen')), findsOneWidget);
+    expect(find.text('Studio Preferences'), findsOneWidget);
   });
 
   testWidgets('Assetra splash, onboarding, login, forgot password and sign out',
@@ -313,22 +388,23 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('login-error-banner')), findsOneWidget);
 
-    // Valid login succeeds.
+    // Valid login succeeds and opens Home tab.
     backend.failWrongPassword = false;
     await tester.enterText(find.byKey(const Key('login-password')), 'forest12');
     await tester.tap(find.byKey(const Key('login-submit')));
     await tester.pumpAndSettle();
 
-    expect(find.text('Explore colours'), findsOneWidget);
+    expect(find.text('My Home'), findsOneWidget);
     expect(state.isSignedIn, isTrue);
     expect(state.userEmail, 'studio@assetra.app');
-
-    // Navigate to My Home and sign out back to LoginScreen.
-    await tester.tap(find.text('My Home'));
-    await tester.pumpAndSettle();
     expect(find.text('studio@assetra.app'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Sign out'));
+    // Navigate to Profile tab and sign out back to LoginScreen.
+    await tester.tap(find.byKey(const Key('nav-tab-profile')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('profile-sign-out')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('profile-sign-out')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('login-screen')), findsOneWidget);
     expect(state.isSignedIn, isFalse);
@@ -336,7 +412,7 @@ void main() {
     // Guest login enters app cleanly.
     await tester.tap(find.byKey(const Key('login-guest')));
     await tester.pumpAndSettle();
-    expect(find.text('Explore colours'), findsOneWidget);
+    expect(find.text('My Home'), findsOneWidget);
     expect(state.isGuest, isTrue);
   });
 
@@ -432,19 +508,16 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('register-error-banner')), findsOneWidget);
 
-    // Successful registration enters app and shows user's name in My Home.
+    // Successful registration enters app and shows user's name in Home & Profile.
     backend.failEmailInUse = false;
     await tester.tap(find.byKey(const Key('register-submit')));
     await tester.pumpAndSettle();
 
-    expect(find.text('Explore colours'), findsOneWidget);
+    expect(find.text('My Home'), findsOneWidget);
     expect(state.isSignedIn, isTrue);
     expect(state.userName, 'Rishikesh Kumar');
     expect(state.userPhone, '+91 98765 43210');
     expect(backend.registeredUser?.name, 'Rishikesh Kumar');
-
-    await tester.tap(find.text('My Home'));
-    await tester.pumpAndSettle();
     expect(find.text('Rishikesh Kumar'), findsOneWidget);
   });
 }
