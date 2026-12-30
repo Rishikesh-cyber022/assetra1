@@ -5,11 +5,13 @@ import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:paint_picker/data/paint_catalog.dart';
 import 'package:paint_picker/main.dart';
+import 'package:paint_picker/models/activity_record.dart';
 import 'package:paint_picker/models/asset_item.dart';
 import 'package:paint_picker/models/community_member.dart';
 import 'package:paint_picker/models/community_need.dart';
 import 'package:paint_picker/models/paint_color.dart';
 import 'package:paint_picker/screens/asset_form_screen.dart';
+import 'package:paint_picker/services/activity_repository.dart';
 import 'package:paint_picker/services/asset_repository.dart';
 import 'package:paint_picker/services/auth_service.dart';
 import 'package:paint_picker/services/learning_repository.dart';
@@ -158,6 +160,30 @@ class _FakeLearningBackend implements LearningBackend {
   @override
   Future<void> saveCompletedIds(Set<String> ids) async {
     savedIds = Set<String>.from(ids);
+  }
+}
+
+class _FakeActivityBackend implements ActivityBackend {
+  _FakeActivityBackend([List<TrackerEntry>? initial])
+      : entries = List<TrackerEntry>.from(initial ?? const []);
+
+  final List<TrackerEntry> entries;
+  TrackerEntry? lastSavedEntry;
+
+  @override
+  bool get isFirestoreConnected => true;
+
+  @override
+  Stream<List<TrackerEntry>> watchEntries() =>
+      Stream<List<TrackerEntry>>.value(
+        List<TrackerEntry>.unmodifiable(entries),
+      );
+
+  @override
+  Future<void> saveEntry(TrackerEntry entry) async {
+    lastSavedEntry = entry;
+    entries.removeWhere((item) => item.id == entry.id);
+    entries.insert(0, entry);
   }
 }
 
@@ -1675,5 +1701,200 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('learning-center-screen')), findsOneWidget);
     expect(find.text('17% Complete'), findsOneWidget);
+  });
+
+  testWidgets(
+      'Activity tracker displays contributions, tasks, volunteer hours, and history',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    configurePhoneViewport(tester);
+
+    final authBackend = _FakeAuthBackend();
+    final authService = AuthService(backend: authBackend);
+    await authService.signInWithEmail(
+      email: 'tracker@assetra.app',
+      password: 'password123',
+    );
+    final homeState = HomeState();
+    homeState.signIn('tracker@assetra.app', name: 'Ananya Rao');
+    homeState.addCustomColor(name: 'Forest Mint', hex: '#2E5E48');
+
+    final assetRepo = AssetRepository(backend: _FakeAssetBackend(const []));
+    final activityBackend = _FakeActivityBackend();
+    final activityRepo = ActivityRepository(backend: activityBackend);
+
+    await tester.pumpWidget(
+      PaintPickerApp(
+        state: homeState,
+        authService: authService,
+        assetRepository: assetRepo,
+        activityRepository: activityRepo,
+        skipIntro: true,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Open Activity Tracker from Home dashboard
+    final homeScrollable = find
+        .descendant(
+          of: find.byKey(const Key('home-scroll')),
+          matching: find.byType(Scrollable),
+        )
+        .first;
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('home-open-activity-tracker')),
+      180,
+      scrollable: homeScrollable,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('home-open-activity-tracker')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('activity-tracker-screen')), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.byKey(const Key('tracker-contributions-count'))).data,
+      '2',
+    );
+    expect(
+      tester.widget<Text>(find.byKey(const Key('tracker-tasks-count'))).data,
+      '1',
+    );
+    expect(
+      tester.widget<Text>(find.byKey(const Key('tracker-hours-count'))).data,
+      '2.5h',
+    );
+
+    final trackerScrollable = find
+        .descendant(
+          of: find.byKey(const Key('tracker-scroll')),
+          matching: find.byType(Scrollable),
+        )
+        .first;
+
+    // Complete a task and confirm task count + volunteer hours update
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('tracker-task-task-low-voc-audit')),
+      180,
+      scrollable: trackerScrollable,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('tracker-task-task-low-voc-audit')));
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('tracker-summary-card')),
+      -180,
+      scrollable: trackerScrollable,
+    );
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<Text>(find.byKey(const Key('tracker-tasks-count'))).data,
+      '2',
+    );
+    expect(
+      tester.widget<Text>(find.byKey(const Key('tracker-hours-count'))).data,
+      '4h',
+    );
+
+    // Log new volunteer activity via FAB bottom sheet
+    await tester.tap(find.byKey(const Key('tracker-log-fab')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('log-activity-sheet')), findsOneWidget);
+
+    await tester.enterText(
+      find.byKey(const Key('activity-title-input')),
+      'Reading Room Coat Shift',
+    );
+    await tester.enterText(
+      find.byKey(const Key('activity-hours-input')),
+      '2.5',
+    );
+    await tester.enterText(
+      find.byKey(const Key('activity-location-input')),
+      'Indiranagar · Bengaluru',
+    );
+    await tester.enterText(
+      find.byKey(const Key('activity-detail-input')),
+      'Applied second matte limewash coat.',
+    );
+
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('activity-submit-button')),
+      160,
+      scrollable: find
+          .descendant(
+            of: find.byKey(const Key('log-activity-sheet')),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('activity-submit-button')));
+    await tester.pumpAndSettle();
+
+    expect(activityBackend.lastSavedEntry?.title, 'Reading Room Coat Shift');
+    expect(
+      tester.widget<Text>(find.byKey(const Key('tracker-hours-count'))).data,
+      '6.5h',
+    );
+
+    // Filter activity history by Volunteer Hours
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('tracker-filter-volunteer')),
+      180,
+      scrollable: trackerScrollable,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('tracker-filter-volunteer')));
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(
+      find.text('Reading Room Coat Shift'),
+      180,
+      scrollable: trackerScrollable,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Reading Room Coat Shift'), findsOneWidget);
+    expect(find.text('Shared Sage Whisper Swatch Kit'), findsNothing);
+
+    // Reset filter and search history for HomeState studio activity
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('tracker-filter-all')),
+      -180,
+      scrollable: trackerScrollable,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('tracker-filter-all')));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byKey(const Key('tracker-search')),
+      'Forest Mint',
+    );
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Mixed custom shade Forest Mint'),
+      180,
+      scrollable: trackerScrollable,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Mixed custom shade Forest Mint'), findsOneWidget);
+
+    // Back out and verify Profile tab also launches Activity Tracker
+    await tester.tap(find.byKey(const Key('tracker-back')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Profile'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(
+      find.byKey(const Key('profile-activity-tracker')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('profile-activity-tracker')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('activity-tracker-screen')), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.byKey(const Key('tracker-hours-count'))).data,
+      '6.5h',
+    );
   });
 }

@@ -1,12 +1,15 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../models/paint_color.dart';
+import '../services/activity_repository.dart';
+import '../services/learning_repository.dart';
 import '../state/home_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/assetra_logo.dart';
 import '../widgets/atelier_components.dart';
 import '../widgets/color_swatch.dart';
 import '../widgets/room_preview.dart';
+import 'activity_tracker_screen.dart';
 
 /// Modern Home Dashboard displaying greeting, profile, notifications, search,
 /// asset statistics, recent activities, rooms, favourites and custom mixes.
@@ -15,6 +18,8 @@ class MyHomeScreen extends StatefulWidget {
     super.key,
     required this.state,
     required this.onOpenPreview,
+    this.activityRepository,
+    this.learningRepository,
     this.onOpenAssets,
     this.onOpenProfile,
     this.onSignOut,
@@ -22,6 +27,8 @@ class MyHomeScreen extends StatefulWidget {
 
   final HomeState state;
   final VoidCallback onOpenPreview;
+  final ActivityRepository? activityRepository;
+  final LearningRepository? learningRepository;
   final VoidCallback? onOpenAssets;
   final VoidCallback? onOpenProfile;
   final VoidCallback? onSignOut;
@@ -52,6 +59,18 @@ class _MyHomeScreenState extends State<MyHomeScreen> {
     widget.state.selectColor(color);
     if (room != null) widget.state.selectRoom(room);
     widget.onOpenPreview();
+  }
+
+  void _openActivityTracker() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ActivityTrackerScreen(
+          state: widget.state,
+          repository: widget.activityRepository ?? ActivityRepository(),
+          learningRepository: widget.learningRepository,
+        ),
+      ),
+    );
   }
 
   String _greetingName() {
@@ -607,13 +626,18 @@ class _MyHomeScreenState extends State<MyHomeScreen> {
           // Recent Activities Section
           AtelierSectionHeader(
             title: 'Recent Activities',
-            trailing: state.activities.isEmpty
-                ? null
-                : AtelierPill(
-                    label: '${filteredActivities.length} updates',
-                    backgroundColor: AppColors.sageTint,
-                    foregroundColor: AppColors.forest,
-                  ),
+            trailing: InkWell(
+              key: const Key('home-open-activity-tracker'),
+              onTap: _openActivityTracker,
+              borderRadius: BorderRadius.circular(AppRadii.pill),
+              child: const AtelierPill(
+                label: 'Tracker',
+                icon: Icons.insights_rounded,
+                backgroundColor: AppColors.goldTint,
+                foregroundColor: AppColors.forestDeep,
+                borderColor: AppColors.goldBorder,
+              ),
+            ),
           ),
           if (filteredActivities.isEmpty)
             AtelierCard(

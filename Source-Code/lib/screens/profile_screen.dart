@@ -1,12 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../models/paint_color.dart';
+import '../services/activity_repository.dart';
 import '../services/auth_service.dart';
 import '../services/learning_repository.dart';
 import '../state/home_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/assetra_logo.dart';
 import '../widgets/atelier_components.dart';
+import 'activity_tracker_screen.dart';
 import 'learning_center_screen.dart';
 
 /// User profile, studio preferences, Firebase status and sign-out controls.
@@ -18,6 +20,7 @@ class ProfileScreen extends StatelessWidget {
     required this.onSignOut,
     this.onReplayTour,
     this.learningRepository,
+    this.activityRepository,
   });
 
   final HomeState state;
@@ -25,6 +28,7 @@ class ProfileScreen extends StatelessWidget {
   final VoidCallback onSignOut;
   final VoidCallback? onReplayTour;
   final LearningRepository? learningRepository;
+  final ActivityRepository? activityRepository;
 
   @override
   Widget build(BuildContext context) {
@@ -205,6 +209,29 @@ class ProfileScreen extends StatelessWidget {
             padding: const EdgeInsets.symmetric(vertical: 4),
             child: Column(
               children: [
+                ListTile(
+                  key: const Key('profile-activity-tracker'),
+                  leading: const Icon(
+                    Icons.insights_rounded,
+                    color: AppColors.forest,
+                  ),
+                  title: const Text('Activity Tracker'),
+                  subtitle: const Text(
+                    'Contributions, tasks, volunteer hours & history',
+                  ),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => ActivityTrackerScreen(
+                        state: state,
+                        repository:
+                            activityRepository ?? ActivityRepository(),
+                        learningRepository: learningRepository,
+                      ),
+                    ),
+                  ),
+                ),
+                const Divider(height: 1, indent: 16, endIndent: 16),
                 ListTile(
                   key: const Key('profile-learning-center'),
                   leading: const Icon(
