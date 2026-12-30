@@ -12,10 +12,12 @@ class AddColorScreen extends StatefulWidget {
     super.key,
     required this.state,
     required this.onOpenPreview,
+    this.onOpenAssetForm,
   });
 
   final HomeState state;
   final VoidCallback onOpenPreview;
+  final VoidCallback? onOpenAssetForm;
 
   @override
   State<AddColorScreen> createState() => _AddColorScreenState();
@@ -331,6 +333,18 @@ class _AddColorScreenState extends State<AddColorScreen> {
               ),
             ),
           ),
+          if (widget.onOpenAssetForm != null) ...[
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              key: const Key('add-open-asset-form'),
+              onPressed: widget.onOpenAssetForm,
+              icon: const Icon(Icons.cloud_upload_outlined, size: 18),
+              label: const Text('Create Full Asset Listing'),
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size.fromHeight(48),
+              ),
+            ),
+          ],
         ],
       ),
     );

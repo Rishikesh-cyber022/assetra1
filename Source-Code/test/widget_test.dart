@@ -1,9 +1,13 @@
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:paint_picker/data/paint_catalog.dart';
 import 'package:paint_picker/main.dart';
 import 'package:paint_picker/models/asset_item.dart';
 import 'package:paint_picker/models/paint_color.dart';
+import 'package:paint_picker/screens/asset_form_screen.dart';
 import 'package:paint_picker/services/asset_repository.dart';
 import 'package:paint_picker/services/auth_service.dart';
 import 'package:paint_picker/state/home_state.dart';
@@ -82,8 +86,10 @@ class _FakeAssetBackend implements AssetBackend {
   _FakeAssetBackend(this.items);
 
   final List<AssetItem> items;
+  AssetItem? createdItem;
   AssetItem? updatedItem;
   final List<String> deletedIds = [];
+  int uploadedImageCount = 0;
 
   @override
   bool get isFirestoreConnected => true;
@@ -93,6 +99,12 @@ class _FakeAssetBackend implements AssetBackend {
 
   @override
   Future<List<AssetItem>> fetchAssets() async => items;
+
+  @override
+  Future<void> createAsset(AssetItem item) async {
+    createdItem = item;
+    items.insert(0, item);
+  }
 
   @override
   Future<void> updateAsset(AssetItem item) async {
@@ -105,6 +117,12 @@ class _FakeAssetBackend implements AssetBackend {
   Future<void> deleteAsset(String id) async {
     deletedIds.add(id);
     items.removeWhere((e) => e.id == id);
+  }
+
+  @override
+  Future<String> uploadAssetImage(XFile file, {required String assetId}) async {
+    uploadedImageCount++;
+    return 'https://firebasestorage.example.com/assets/$assetId/${file.name}';
   }
 }
 
@@ -841,23 +859,24 @@ void main() {
     expect(find.text('rishi@assetra.app'), findsOneWidget);
     expect(find.text('+91 98765 43210'), findsOneWidget);
 
-    // Edit asset details
+    // Edit asset details via unified AssetFormScreen
     await tester.tap(find.byKey(const Key('asset-details-edit')));
     await tester.pumpAndSettle();
+    expect(find.byKey(const Key('asset-form-screen')), findsOneWidget);
     await tester.enterText(
-      find.byKey(const Key('edit-asset-name')),
+      find.byKey(const Key('asset-form-name')),
       'Royal Emerald',
     );
     await tester.enterText(
-      find.byKey(const Key('edit-asset-location')),
+      find.byKey(const Key('asset-form-location')),
       'MG Road Showroom · Bengaluru',
     );
     await tester.drag(
-      find.byKey(const Key('edit-asset-scroll')),
-      const Offset(0, -500),
+      find.byKey(const Key('asset-form-scroll')),
+      const Offset(0, -900),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('edit-asset-save')));
+    await tester.tap(find.byKey(const Key('asset-form-submit')));
     await tester.pumpAndSettle();
 
     expect(backend.updatedItem?.name, 'Royal Emerald');
@@ -883,5 +902,105 @@ void main() {
     expect(find.byKey(const Key('asset-listing-screen')), findsOneWidget);
     expect(find.text('1 asset'), findsOneWidget);
     expect(find.text('Morning Sage'), findsOneWidget);
+  });
+
+  testWidgets(
+      'Add asset form validates, uploads images and saves new asset to Firebase',
+      (tester) async {
+    configurePhoneViewport(tester);
+    final state = HomeState();
+    await state.load();
+    final backend = _FakeAssetBackend([]);
+    final repo = AssetRepository(backend: backend);
+
+    final png1x1 = Uint8List.fromList([
+      0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D,
+      0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+      0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4, 0x89, 0x00, 0x00, 0x00,
+      0x0A, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0x00, 0x01, 0x00, 0x00,
+      0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D, 0xB4, 0x00, 0x00, 0x00, 0x00, 0x49,
+      0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
+    ]);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: AssetFormScreen(
+          state: state,
+          repository: repo,
+          imagePicker: () async => [
+            XFile.fromData(
+              png1x1,
+              name: 'studio_wall.png',
+              path: 'studio_wall.png',
+            ),
+          ],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('asset-form-screen')), findsOneWidget);
+
+    // Validation blocks incomplete form submission
+    await tester.drag(
+      find.byKey(const Key('asset-form-scroll')),
+      const Offset(0, -900),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('asset-form-submit')));
+    await tester.pumpAndSettle();
+
+    await tester.drag(
+      find.byKey(const Key('asset-form-scroll')),
+      const Offset(0, 900),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Enter an asset name'), findsOneWidget);
+    expect(
+      find.text('Enter a description (at least 5 characters)'),
+      findsOneWidget,
+    );
+
+    // Upload image via gallery callback
+    await tester.tap(find.byKey(const Key('asset-form-pick-images')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('asset-form-file-thumb-0')), findsOneWidget);
+    expect(find.text('1 selected'), findsOneWidget);
+
+    // Fill name, category, description and location
+    await tester.enterText(
+      find.byKey(const Key('asset-form-name')),
+      'Verdant Gold Wall',
+    );
+    await tester.tap(find.byKey(const Key('asset-form-category')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Bold').last);
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byKey(const Key('asset-form-description')),
+      'Deep botanical paint finish curated for modern living spaces.',
+    );
+    await tester.enterText(
+      find.byKey(const Key('asset-form-location')),
+      'Koramangala Studio · Bengaluru',
+    );
+
+    await tester.drag(
+      find.byKey(const Key('asset-form-scroll')),
+      const Offset(0, -900),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('asset-form-submit')));
+    await tester.pumpAndSettle();
+
+    expect(backend.uploadedImageCount, 1);
+    expect(backend.createdItem?.name, 'Verdant Gold Wall');
+    expect(backend.createdItem?.family, 'Bold');
+    expect(backend.createdItem?.location, 'Koramangala Studio · Bengaluru');
+    expect(
+      backend.createdItem?.galleryImages.first,
+      contains('studio_wall.png'),
+    );
   });
 }

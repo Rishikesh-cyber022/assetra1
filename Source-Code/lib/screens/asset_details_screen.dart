@@ -8,6 +8,7 @@ import '../theme/app_theme.dart';
 import '../widgets/atelier_components.dart';
 import '../widgets/color_swatch.dart';
 import '../widgets/room_preview.dart';
+import 'asset_form_screen.dart';
 
 /// Detailed Asset page showing images, description, location, availability,
 /// owner info, and Edit / Delete controls.
@@ -53,30 +54,17 @@ class _AssetDetailsScreenState extends State<AssetDetailsScreen> {
       };
 
   Future<void> _editAsset() async {
-    final updated = await showModalBottomSheet<AssetItem>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: AppColors.ivoryCard,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+    final updated = await Navigator.of(context).push<AssetItem>(
+      MaterialPageRoute<AssetItem>(
+        builder: (_) => AssetFormScreen(
+          state: widget.state,
+          repository: widget.repository,
+          initialItem: _item,
+        ),
       ),
-      builder: (_) => _EditAssetSheet(item: _item),
     );
     if (updated == null || !mounted) return;
-
-    setState(() => _busy = true);
-    try {
-      final saved = await widget.repository.updateAsset(updated);
-      if (!mounted) return;
-      setState(() => _item = saved);
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(content: Text('Updated "${saved.name}"')),
-        );
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
+    setState(() => _item = updated);
   }
 
   Future<void> _deleteAsset() async {
@@ -619,199 +607,6 @@ class _GalleryVisualSlide extends StatelessWidget {
         lighting: lighting,
         showTrim: true,
         compact: false,
-      ),
-    );
-  }
-}
-
-class _EditAssetSheet extends StatefulWidget {
-  const _EditAssetSheet({required this.item});
-
-  final AssetItem item;
-
-  @override
-  State<_EditAssetSheet> createState() => _EditAssetSheetState();
-}
-
-class _EditAssetSheetState extends State<_EditAssetSheet> {
-  final _formKey = GlobalKey<FormState>();
-  late final TextEditingController _nameController;
-  late final TextEditingController _descController;
-  late final TextEditingController _locationController;
-  late final TextEditingController _priceController;
-  late final TextEditingController _ownerNameController;
-  late final TextEditingController _ownerEmailController;
-  late final TextEditingController _ownerPhoneController;
-  late String _availability;
-
-  static const _statuses = [
-    'Available',
-    'Low Stock',
-    'Reserved',
-    'Out of Stock',
-  ];
-
-  @override
-  void initState() {
-    super.initState();
-    _nameController = TextEditingController(text: widget.item.name);
-    _descController = TextEditingController(
-      text: widget.item.effectiveDescription,
-    );
-    _locationController = TextEditingController(text: widget.item.location);
-    _priceController = TextEditingController(
-      text: widget.item.price.toStringAsFixed(0),
-    );
-    _ownerNameController = TextEditingController(text: widget.item.ownerName);
-    _ownerEmailController = TextEditingController(
-      text: widget.item.ownerEmail,
-    );
-    _ownerPhoneController = TextEditingController(
-      text: widget.item.ownerPhone,
-    );
-    _availability = _statuses.contains(widget.item.availability)
-        ? widget.item.availability
-        : 'Available';
-  }
-
-  @override
-  void dispose() {
-    _nameController.dispose();
-    _descController.dispose();
-    _locationController.dispose();
-    _priceController.dispose();
-    _ownerNameController.dispose();
-    _ownerEmailController.dispose();
-    _ownerPhoneController.dispose();
-    super.dispose();
-  }
-
-  void _save() {
-    if (!(_formKey.currentState?.validate() ?? false)) return;
-    final parsedPrice =
-        double.tryParse(_priceController.text.trim()) ?? widget.item.price;
-    Navigator.of(context).pop(
-      widget.item.copyWith(
-        name: _nameController.text.trim(),
-        description: _descController.text.trim(),
-        location: _locationController.text.trim(),
-        availability: _availability,
-        price: parsedPrice,
-        ownerName: _ownerNameController.text.trim(),
-        ownerEmail: _ownerEmailController.text.trim(),
-        ownerPhone: _ownerPhoneController.text.trim(),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
-    return SafeArea(
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(20, 18, 20, 20 + bottomInset),
-        child: SingleChildScrollView(
-          key: const Key('edit-asset-scroll'),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        'Edit Asset',
-                        style: Theme.of(context).textTheme.headlineSmall,
-                      ),
-                    ),
-                    IconButton(
-                      onPressed: () => Navigator.of(context).pop(),
-                      icon: const Icon(Icons.close_rounded),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  key: const Key('edit-asset-name'),
-                  controller: _nameController,
-                  decoration: const InputDecoration(labelText: 'Asset name'),
-                  validator: (v) =>
-                      (v?.trim().isEmpty ?? true) ? 'Name is required' : null,
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  key: const Key('edit-asset-description'),
-                  controller: _descController,
-                  maxLines: 2,
-                  decoration: const InputDecoration(labelText: 'Description'),
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  key: const Key('edit-asset-location'),
-                  controller: _locationController,
-                  decoration: const InputDecoration(labelText: 'Location'),
-                  validator: (v) => (v?.trim().isEmpty ?? true)
-                      ? 'Location is required'
-                      : null,
-                ),
-                const SizedBox(height: 12),
-                DropdownButtonFormField<String>(
-                  key: const Key('edit-asset-availability'),
-                  initialValue: _availability,
-                  isExpanded: true,
-                  dropdownColor: AppColors.ivoryCard,
-                  decoration: const InputDecoration(labelText: 'Availability'),
-                  items: _statuses
-                      .map((s) => DropdownMenuItem(value: s, child: Text(s)))
-                      .toList(),
-                  onChanged: (v) {
-                    if (v != null) setState(() => _availability = v);
-                  },
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  key: const Key('edit-asset-price'),
-                  controller: _priceController,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(labelText: 'Price (USD)'),
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  key: const Key('edit-asset-owner-name'),
-                  controller: _ownerNameController,
-                  decoration: const InputDecoration(labelText: 'Owner name'),
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  key: const Key('edit-asset-owner-email'),
-                  controller: _ownerEmailController,
-                  decoration: const InputDecoration(labelText: 'Owner email'),
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  key: const Key('edit-asset-owner-phone'),
-                  controller: _ownerPhoneController,
-                  decoration: const InputDecoration(labelText: 'Owner phone'),
-                ),
-                const SizedBox(height: 18),
-                FilledButton.icon(
-                  key: const Key('edit-asset-save'),
-                  onPressed: _save,
-                  icon: const Icon(
-                    Icons.check_rounded,
-                    color: AppColors.goldBright,
-                  ),
-                  label: const Text('Save Changes'),
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size.fromHeight(50),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
       ),
     );
   }

@@ -1,6 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../models/asset_item.dart';
 import '../state/home_state.dart';
@@ -11,11 +13,13 @@ abstract class AssetBackend {
 
   Stream<List<AssetItem>> watchAssets();
   Future<List<AssetItem>> fetchAssets();
+  Future<void> createAsset(AssetItem item);
   Future<void> updateAsset(AssetItem item);
   Future<void> deleteAsset(String id);
+  Future<String> uploadAssetImage(XFile file, {required String assetId});
 }
 
-/// Live Cloud Firestore backend reading/writing the `assets` collection.
+/// Live Cloud Firestore & Firebase Storage backend for the `assets` collection.
 class FirestoreAssetBackend implements AssetBackend {
   FirestoreAssetBackend({this.collectionPath = 'assets'});
 
@@ -59,6 +63,15 @@ class FirestoreAssetBackend implements AssetBackend {
   }
 
   @override
+  Future<void> createAsset(AssetItem item) async {
+    if (!isFirestoreConnected) return;
+    await FirebaseFirestore.instance
+        .collection(collectionPath)
+        .doc(item.id)
+        .set(item.toJson());
+  }
+
+  @override
   Future<void> updateAsset(AssetItem item) async {
     if (!isFirestoreConnected) return;
     await FirebaseFirestore.instance
@@ -72,14 +85,35 @@ class FirestoreAssetBackend implements AssetBackend {
     if (!isFirestoreConnected) return;
     await FirebaseFirestore.instance.collection(collectionPath).doc(id).delete();
   }
+
+  @override
+  Future<String> uploadAssetImage(XFile file, {required String assetId}) async {
+    if (!isFirestoreConnected) {
+      return file.path;
+    }
+    try {
+      final bytes = await file.readAsBytes();
+      final rawName =
+          file.name.trim().isNotEmpty ? file.name.trim() : 'asset_image.jpg';
+      final filename =
+          '${DateTime.now().millisecondsSinceEpoch}_${rawName.replaceAll(' ', '_')}';
+      final ref = FirebaseStorage.instance.ref('assets/$assetId/$filename');
+      await ref.putData(bytes);
+      return await ref.getDownloadURL();
+    } catch (_) {
+      // Fallback gracefully if Storage bucket isn't provisioned yet.
+      return file.path;
+    }
+  }
 }
 
-/// Coordinates Firebase asset listings with local editing/deletion support.
+/// Coordinates Firebase asset listings, image uploads, and local state sync.
 class AssetRepository extends ChangeNotifier {
   AssetRepository({AssetBackend? backend})
       : _backend = backend ?? FirestoreAssetBackend();
 
   final AssetBackend _backend;
+  final List<AssetItem> _localCreated = [];
   final Map<String, AssetItem> _localOverrides = {};
   final Set<String> _localDeletedIds = {};
 
@@ -101,8 +135,28 @@ class AssetRepository extends ChangeNotifier {
     return _applyLocalMutations(base);
   }
 
+  Future<String> uploadAssetImage(XFile file, {required String assetId}) =>
+      _backend.uploadAssetImage(file, assetId: assetId);
+
+  Future<AssetItem> createAsset(AssetItem item) async {
+    _localDeletedIds.remove(item.id);
+    _localCreated.removeWhere((existing) => existing.id == item.id);
+    _localCreated.insert(0, item);
+    if (isFirestoreConnected) {
+      await _backend.createAsset(item);
+    }
+    notifyListeners();
+    return item;
+  }
+
   Future<AssetItem> updateAsset(AssetItem updated) async {
-    _localOverrides[updated.id] = updated;
+    final createdIdx =
+        _localCreated.indexWhere((existing) => existing.id == updated.id);
+    if (createdIdx != -1) {
+      _localCreated[createdIdx] = updated;
+    } else {
+      _localOverrides[updated.id] = updated;
+    }
     _localDeletedIds.remove(updated.id);
     if (isFirestoreConnected) {
       await _backend.updateAsset(updated);
@@ -113,6 +167,7 @@ class AssetRepository extends ChangeNotifier {
 
   Future<void> deleteAsset(String id, {HomeState? state}) async {
     _localDeletedIds.add(id);
+    _localCreated.removeWhere((existing) => existing.id == id);
     _localOverrides.remove(id);
     if (isFirestoreConnected) {
       await _backend.deleteAsset(id);
@@ -139,9 +194,19 @@ class AssetRepository extends ChangeNotifier {
   }
 
   List<AssetItem> _applyLocalMutations(List<AssetItem> items) {
-    return items
-        .where((item) => !_localDeletedIds.contains(item.id))
-        .map((item) => _localOverrides[item.id] ?? item)
-        .toList();
+    final seenIds = <String>{};
+    final merged = <AssetItem>[];
+
+    for (final created in _localCreated) {
+      if (!_localDeletedIds.contains(created.id) && seenIds.add(created.id)) {
+        merged.add(_localOverrides[created.id] ?? created);
+      }
+    }
+    for (final item in items) {
+      if (!_localDeletedIds.contains(item.id) && seenIds.add(item.id)) {
+        merged.add(_localOverrides[item.id] ?? item);
+      }
+    }
+    return merged;
   }
 }

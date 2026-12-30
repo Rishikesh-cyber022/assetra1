@@ -11,6 +11,7 @@ import '../widgets/atelier_components.dart';
 import '../widgets/color_swatch.dart';
 import '../widgets/room_preview.dart';
 import 'asset_details_screen.dart';
+import 'asset_form_screen.dart';
 
 /// Modern Firebase-connected Asset Listing page with images, search, filters and sorting.
 class AssetListingScreen extends StatefulWidget {
@@ -105,6 +106,17 @@ class _AssetListingScreenState extends State<AssetListingScreen> {
     widget.onOpenPreview();
   }
 
+  void _openAddAsset() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => AssetFormScreen(
+          state: widget.state,
+          repository: widget.repository,
+        ),
+      ),
+    );
+  }
+
   void _openAssetDetails(AssetItem item) {
     Navigator.of(context).push(
       PageRouteBuilder<void>(
@@ -184,6 +196,18 @@ class _AssetListingScreenState extends State<AssetListingScreen> {
                 ),
               ),
             ],
+          ),
+          floatingActionButton: FloatingActionButton.extended(
+            key: const Key('assets-add-fab'),
+            onPressed: _openAddAsset,
+            backgroundColor: AppColors.forest,
+            foregroundColor: AppColors.ivoryCard,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(18),
+              side: const BorderSide(color: AppColors.goldBorder),
+            ),
+            icon: const Icon(Icons.add_rounded, color: AppColors.goldBright),
+            label: const Text('Add Asset'),
           ),
           body: StreamBuilder<List<AssetItem>>(
             stream: widget.repository.watchAssets(widget.state),

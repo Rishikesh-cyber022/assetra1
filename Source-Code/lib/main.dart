@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'screens/add_color_screen.dart';
+import 'screens/asset_form_screen.dart';
 import 'screens/asset_listing_screen.dart';
 import 'screens/community_screen.dart';
 import 'screens/explore_screen.dart';
@@ -146,6 +147,17 @@ class _PaintPickerAppState extends State<PaintPickerApp> {
     );
   }
 
+  void _openAssetForm(BuildContext navContext) {
+    Navigator.of(navContext).push(
+      MaterialPageRoute<void>(
+        builder: (_) => AssetFormScreen(
+          state: widget.state,
+          repository: widget.assetRepository,
+        ),
+      ),
+    );
+  }
+
   Future<void> _signOut() async {
     await widget.authService.signOut();
     widget.state.signOut();
@@ -187,6 +199,7 @@ class _PaintPickerAppState extends State<PaintPickerApp> {
               onSelectTab: (index) => setState(() => _index = index),
               onOpenPreview: () => _openPreview(context),
               onOpenAssets: () => _openAssetListing(context),
+              onOpenAssetForm: () => _openAssetForm(context),
               onReplayTour: () => _replayTour(context),
               onSignOut: _signOut,
             );
@@ -213,6 +226,7 @@ class _MainShell extends StatelessWidget {
     required this.onSelectTab,
     required this.onOpenPreview,
     required this.onOpenAssets,
+    required this.onOpenAssetForm,
     required this.onReplayTour,
     required this.onSignOut,
   });
@@ -223,6 +237,7 @@ class _MainShell extends StatelessWidget {
   final ValueChanged<int> onSelectTab;
   final VoidCallback onOpenPreview;
   final VoidCallback onOpenAssets;
+  final VoidCallback onOpenAssetForm;
   final VoidCallback onReplayTour;
   final VoidCallback onSignOut;
 
@@ -247,6 +262,7 @@ class _MainShell extends StatelessWidget {
           AddColorScreen(
             state: state,
             onOpenPreview: onOpenPreview,
+            onOpenAssetForm: onOpenAssetForm,
           ),
           CommunityScreen(
             state: state,
