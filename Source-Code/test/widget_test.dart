@@ -588,4 +588,39 @@ void main() {
     expect(find.byKey(const Key('profile-screen')), findsOneWidget);
     expect(find.text('Ananya Rao'), findsOneWidget);
   });
+
+  testWidgets('Explore page renders asset categories, finish filters and search',
+      (tester) async {
+    configurePhoneViewport(tester);
+    final state = HomeState();
+    await state.load();
+    await tester.pumpWidget(PaintPickerApp(state: state, skipIntro: true));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('nav-tab-explore')));
+    await tester.pumpAndSettle();
+
+    // Asset Categories section and cards render cleanly
+    expect(find.text('Asset Categories'), findsOneWidget);
+    expect(find.byKey(const Key('explore-category-all')), findsOneWidget);
+    expect(find.byKey(const Key('explore-category-neutrals')), findsOneWidget);
+    expect(find.byKey(const Key('explore-category-warm')), findsOneWidget);
+    expect(find.text('25 shades available'), findsOneWidget);
+
+    // Filter by Neutrals category + Eggshell finish
+    await tester.tap(find.byKey(const Key('explore-category-neutrals')));
+    await tester.pumpAndSettle();
+    expect(find.text('6 shades available'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('explore-finish-eggshell')));
+    await tester.pumpAndSettle();
+    expect(find.text('3 shades available'), findsOneWidget);
+    expect(find.text('Warm Linen'), findsOneWidget);
+    expect(find.text('Alabaster'), findsNothing);
+
+    // Reset restores all 25 shades
+    await tester.tap(find.byKey(const Key('explore-reset')));
+    await tester.pumpAndSettle();
+    expect(find.text('25 shades available'), findsOneWidget);
+  });
 }
