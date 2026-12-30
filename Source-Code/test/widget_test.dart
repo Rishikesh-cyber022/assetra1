@@ -12,6 +12,7 @@ import 'package:paint_picker/models/paint_color.dart';
 import 'package:paint_picker/screens/asset_form_screen.dart';
 import 'package:paint_picker/services/asset_repository.dart';
 import 'package:paint_picker/services/auth_service.dart';
+import 'package:paint_picker/services/learning_repository.dart';
 import 'package:paint_picker/services/members_repository.dart';
 import 'package:paint_picker/services/needs_repository.dart';
 import 'package:paint_picker/state/home_state.dart';
@@ -142,6 +143,21 @@ class _FakeMembersBackend implements MembersBackend {
     lastSavedMember = member;
     members.removeWhere((item) => item.id == member.id);
     members.insert(0, member);
+  }
+}
+
+class _FakeLearningBackend implements LearningBackend {
+  Set<String> savedIds = <String>{};
+
+  @override
+  bool get isFirestoreConnected => true;
+
+  @override
+  Future<Set<String>> loadCompletedIds() async => Set<String>.from(savedIds);
+
+  @override
+  Future<void> saveCompletedIds(Set<String> ids) async {
+    savedIds = Set<String>.from(ids);
   }
 }
 
@@ -1510,5 +1526,154 @@ void main() {
       ),
       findsOneWidget,
     );
+  });
+
+  testWidgets(
+      'Learning center displays resources, tutorials, tracks progress and unlocks badges',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    configurePhoneViewport(tester);
+
+    final authBackend = _FakeAuthBackend();
+    final authService = AuthService(backend: authBackend);
+    await authService.signInWithEmail(
+      email: 'learner@assetra.app',
+      password: 'password123',
+    );
+    final assetRepo = AssetRepository(backend: _FakeAssetBackend(const []));
+    final learningBackend = _FakeLearningBackend();
+    final learningRepo = LearningRepository(backend: learningBackend);
+
+    await tester.pumpWidget(
+      PaintPickerApp(
+        state: HomeState(),
+        authService: authService,
+        assetRepository: assetRepo,
+        learningRepository: learningRepo,
+        skipIntro: true,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Open Learning Center from Community tab
+    await tester.tap(find.text('Community'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('community-open-learning')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('community-open-learning')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('learning-center-screen')), findsOneWidget);
+    expect(find.text('0% Complete'), findsOneWidget);
+    expect(find.text('0/6'), findsOneWidget);
+    expect(find.text('0/5'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('badge-status-badge-first-step')),
+        matching: find.text('Locked'),
+      ),
+      findsOneWidget,
+    );
+
+    final learningScrollable = find
+        .descendant(
+          of: find.byKey(const Key('learning-scroll')),
+          matching: find.byType(Scrollable),
+        )
+        .first;
+
+    // Scroll to Tutorial filter and filter lessons
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('learning-filter-tutorial')),
+      180,
+      scrollable: learningScrollable,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('learning-filter-tutorial')));
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('learning-open-lesson-prep-primer')),
+      180,
+      scrollable: learningScrollable,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('learning-open-lesson-prep-primer')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('lesson-detail-sheet')), findsOneWidget);
+    expect(find.text('Key Takeaways'), findsOneWidget);
+    expect(find.text('Tutorial Checklist'), findsOneWidget);
+
+    final sheetScrollable = find
+        .descendant(
+          of: find.byKey(const Key('lesson-detail-sheet')),
+          matching: find.byType(Scrollable),
+        )
+        .first;
+
+    // Check Step 1 and mark tutorial complete
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('lesson-step-lesson-prep-primer-0')),
+      140,
+      scrollable: sheetScrollable,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('lesson-step-lesson-prep-primer-0')));
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('lesson-complete-button')),
+      160,
+      scrollable: sheetScrollable,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('lesson-complete-button')));
+    await tester.pumpAndSettle();
+
+    expect(learningBackend.savedIds.contains('lesson-prep-primer'), isTrue);
+
+    // Verify Completed filter retains finished tutorial
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('learning-filter-completed')),
+      -180,
+      scrollable: learningScrollable,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('learning-filter-completed')));
+    await tester.pumpAndSettle();
+    expect(find.text('Wall Prep & Primer Walkthrough'), findsOneWidget);
+
+    // Scroll back up to verify progress ratio and badge unlock
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('learning-progress-card')),
+      -180,
+      scrollable: learningScrollable,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('17% Complete'), findsOneWidget);
+    expect(find.text('1/6'), findsOneWidget);
+    expect(find.text('1/5'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('badge-status-badge-first-step')),
+        matching: find.text('Unlocked'),
+      ),
+      findsOneWidget,
+    );
+
+    // Navigate back and also verify entry from Profile tab
+    await tester.tap(find.byKey(const Key('learning-back')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Profile'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(
+      find.byKey(const Key('profile-learning-center')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('profile-learning-center')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('learning-center-screen')), findsOneWidget);
+    expect(find.text('17% Complete'), findsOneWidget);
   });
 }

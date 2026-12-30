@@ -13,6 +13,7 @@ import 'screens/profile_screen.dart';
 import 'screens/splash_screen.dart';
 import 'services/asset_repository.dart';
 import 'services/auth_service.dart';
+import 'services/learning_repository.dart';
 import 'services/members_repository.dart';
 import 'services/needs_repository.dart';
 import 'state/home_state.dart';
@@ -44,18 +45,21 @@ class PaintPickerApp extends StatefulWidget {
     AssetRepository? assetRepository,
     NeedsRepository? needsRepository,
     MembersRepository? membersRepository,
+    LearningRepository? learningRepository,
     this.skipIntro = false,
     this.splashDuration = const Duration(milliseconds: 1800),
   })  : authService = authService ?? AuthService(),
         assetRepository = assetRepository ?? AssetRepository(),
         needsRepository = needsRepository ?? NeedsRepository(),
-        membersRepository = membersRepository ?? MembersRepository();
+        membersRepository = membersRepository ?? MembersRepository(),
+        learningRepository = learningRepository ?? LearningRepository();
 
   final HomeState state;
   final AuthService authService;
   final AssetRepository assetRepository;
   final NeedsRepository needsRepository;
   final MembersRepository membersRepository;
+  final LearningRepository learningRepository;
   final bool skipIntro;
   final Duration splashDuration;
 
@@ -207,6 +211,7 @@ class _PaintPickerAppState extends State<PaintPickerApp> {
               assetRepository: widget.assetRepository,
               needsRepository: widget.needsRepository,
               membersRepository: widget.membersRepository,
+              learningRepository: widget.learningRepository,
               onSelectTab: (index) => setState(() => _index = index),
               onOpenPreview: () => _openPreview(context),
               onOpenAssets: () => _openAssetListing(context),
@@ -237,6 +242,7 @@ class _MainShell extends StatelessWidget {
     required this.assetRepository,
     required this.needsRepository,
     required this.membersRepository,
+    required this.learningRepository,
     required this.onSelectTab,
     required this.onOpenPreview,
     required this.onOpenAssets,
@@ -251,6 +257,7 @@ class _MainShell extends StatelessWidget {
   final AssetRepository assetRepository;
   final NeedsRepository needsRepository;
   final MembersRepository membersRepository;
+  final LearningRepository learningRepository;
   final ValueChanged<int> onSelectTab;
   final VoidCallback onOpenPreview;
   final VoidCallback onOpenAssets;
@@ -286,11 +293,13 @@ class _MainShell extends StatelessWidget {
             repository: assetRepository,
             needsRepository: needsRepository,
             membersRepository: membersRepository,
+            learningRepository: learningRepository,
             onOpenPreview: onOpenPreview,
           ),
           ProfileScreen(
             state: state,
             authService: authService,
+            learningRepository: learningRepository,
             onSignOut: onSignOut,
             onReplayTour: onReplayTour,
           ),

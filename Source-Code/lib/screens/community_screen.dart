@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/paint_catalog.dart';
 import '../models/paint_color.dart';
 import '../services/asset_repository.dart';
+import '../services/learning_repository.dart';
 import '../services/members_repository.dart';
 import '../services/needs_repository.dart';
 import '../state/home_state.dart';
@@ -14,6 +15,7 @@ import '../widgets/room_preview.dart';
 import 'community_map_screen.dart';
 import 'community_members_screen.dart';
 import 'community_needs_screen.dart';
+import 'learning_center_screen.dart';
 
 class _CommunityShowcase {
   const _CommunityShowcase({
@@ -95,6 +97,7 @@ class CommunityScreen extends StatefulWidget {
     this.repository,
     this.needsRepository,
     this.membersRepository,
+    this.learningRepository,
   });
 
   final HomeState state;
@@ -102,6 +105,7 @@ class CommunityScreen extends StatefulWidget {
   final AssetRepository? repository;
   final NeedsRepository? needsRepository;
   final MembersRepository? membersRepository;
+  final LearningRepository? learningRepository;
 
   @override
   State<CommunityScreen> createState() => _CommunityScreenState();
@@ -170,6 +174,17 @@ class _CommunityScreenState extends State<CommunityScreen> {
         builder: (_) => CommunityMembersScreen(
           state: widget.state,
           repository: widget.membersRepository ?? MembersRepository(),
+        ),
+      ),
+    );
+  }
+
+  void _openLearningCenter() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => LearningCenterScreen(
+          state: widget.state,
+          repository: widget.learningRepository ?? LearningRepository(),
         ),
       ),
     );
@@ -357,6 +372,27 @@ class _CommunityScreenState extends State<CommunityScreen> {
                         color: AppColors.goldBright,
                       ),
                       label: const Text('Members'),
+                    ),
+                    OutlinedButton.icon(
+                      key: const Key('community-open-learning'),
+                      onPressed: _openLearningCenter,
+                      style: OutlinedButton.styleFrom(
+                        backgroundColor: Colors.white.withValues(alpha: 0.10),
+                        foregroundColor: AppColors.ivoryCard,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
+                        side: BorderSide(
+                          color: AppColors.goldBright.withValues(alpha: 0.55),
+                        ),
+                      ),
+                      icon: const Icon(
+                        Icons.school_outlined,
+                        size: 17,
+                        color: AppColors.goldBright,
+                      ),
+                      label: const Text('Learning'),
                     ),
                   ],
                 ),
