@@ -18,6 +18,7 @@ class _FakeAuthBackend implements AuthBackend {
   AuthUserInfo? registeredUser;
   bool failWrongPassword = false;
   bool failEmailInUse = false;
+  bool failResetEmail = false;
   AuthUserInfo? _current;
 
   @override
@@ -62,6 +63,9 @@ class _FakeAuthBackend implements AuthBackend {
 
   @override
   Future<void> sendPasswordResetEmail(String email) async {
+    if (failResetEmail) {
+      throw const AuthFailure('No account was found for that email address.');
+    }
     lastResetEmail = email.trim();
   }
 
@@ -272,21 +276,35 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Enter a valid email address'), findsOneWidget);
 
-    // Forgot password sends reset link via AuthService.
+    // Forgot password opens dedicated page and sends reset link via Firebase Auth.
     await tester.enterText(
       find.byKey(const Key('login-email')),
       'studio@assetra.app',
     );
     await tester.tap(find.byKey(const Key('login-forgot-password')));
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('forgot-password-dialog')), findsOneWidget);
+    expect(find.byKey(const Key('forgot-password-screen')), findsOneWidget);
+    final forgotField = tester.widget<TextFormField>(
+      find.byKey(const Key('forgot-email-input')),
+    );
+    expect(forgotField.controller?.text, 'studio@assetra.app');
+
+    // Error state displays cleanly when reset fails.
+    backend.failResetEmail = true;
+    await tester.tap(find.byKey(const Key('forgot-submit')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('forgot-error-banner')), findsOneWidget);
+
+    // Successful reset displays confirmation and navigates back to Login.
+    backend.failResetEmail = false;
     await tester.tap(find.byKey(const Key('forgot-submit')));
     await tester.pumpAndSettle();
     expect(backend.lastResetEmail, 'studio@assetra.app');
-    expect(
-      find.text('Password reset link sent to studio@assetra.app'),
-      findsOneWidget,
-    );
+    expect(find.byKey(const Key('forgot-success-card')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('forgot-back-to-login')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('login-screen')), findsOneWidget);
 
     // Auth failure shows error banner.
     backend.failWrongPassword = true;

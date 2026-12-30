@@ -5,6 +5,7 @@ import '../state/home_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/assetra_logo.dart';
 import '../widgets/atelier_components.dart';
+import 'forgot_password_screen.dart';
 import 'register_screen.dart';
 
 /// Modern Warm Ivory, Forest Green & Gold login page backed by Firebase Auth.
@@ -73,34 +74,15 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
-  Future<void> _openForgotPassword() async {
-    final sentEmail = await showDialog<String>(
-      context: context,
-      builder: (_) => _ForgotPasswordDialog(
-        authService: widget.authService,
-        initialEmail: _emailController.text.trim(),
+  void _openForgotPassword() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ForgotPasswordScreen(
+          authService: widget.authService,
+          initialEmail: _emailController.text.trim(),
+        ),
       ),
     );
-    if (sentEmail == null || !mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Row(
-            children: [
-              const Icon(
-                Icons.mark_email_read_rounded,
-                color: AppColors.goldBright,
-                size: 18,
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text('Password reset link sent to $sentEmail'),
-              ),
-            ],
-          ),
-        ),
-      );
   }
 
   @override
@@ -356,147 +338,6 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
         ),
       ),
-    );
-  }
-}
-
-class _ForgotPasswordDialog extends StatefulWidget {
-  const _ForgotPasswordDialog({
-    required this.authService,
-    required this.initialEmail,
-  });
-
-  final AuthService authService;
-  final String initialEmail;
-
-  @override
-  State<_ForgotPasswordDialog> createState() => _ForgotPasswordDialogState();
-}
-
-class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
-  final _formKey = GlobalKey<FormState>();
-  late final TextEditingController _emailController;
-  bool _sending = false;
-  String? _error;
-
-  @override
-  void initState() {
-    super.initState();
-    _emailController = TextEditingController(text: widget.initialEmail);
-  }
-
-  @override
-  void dispose() {
-    _emailController.dispose();
-    super.dispose();
-  }
-
-  Future<void> _sendReset() async {
-    if (_sending) return;
-    if (!(_formKey.currentState?.validate() ?? false)) return;
-
-    setState(() {
-      _sending = true;
-      _error = null;
-    });
-
-    final email = _emailController.text.trim();
-    try {
-      await widget.authService.sendPasswordResetEmail(email);
-      if (!mounted) return;
-      Navigator.pop(context, email);
-    } on AuthFailure catch (error) {
-      if (!mounted) return;
-      setState(() {
-        _error = error.message;
-        _sending = false;
-      });
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return AlertDialog(
-      key: const Key('forgot-password-dialog'),
-      title: Row(
-        children: [
-          Container(
-            width: 34,
-            height: 34,
-            decoration: BoxDecoration(
-              color: AppColors.sageTint,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: AppColors.goldBorder),
-            ),
-            child: const Icon(
-              Icons.lock_reset_rounded,
-              size: 18,
-              color: AppColors.forestDeep,
-            ),
-          ),
-          const SizedBox(width: 10),
-          const Expanded(
-            child: Text(
-              'Reset password',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-        ],
-      ),
-      content: Form(
-        key: _formKey,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              'Enter your registered email and we will send a password reset link.',
-              style: theme.textTheme.bodySmall,
-            ),
-            const SizedBox(height: 14),
-            TextFormField(
-              key: const Key('forgot-email-input'),
-              controller: _emailController,
-              enabled: !_sending,
-              keyboardType: TextInputType.emailAddress,
-              decoration: const InputDecoration(
-                labelText: 'Email address',
-                prefixIcon: Icon(Icons.mail_outline_rounded),
-              ),
-              validator: (value) {
-                final text = value?.trim() ?? '';
-                if (text.isEmpty || !text.contains('@')) {
-                  return 'Enter a valid email address';
-                }
-                return null;
-              },
-            ),
-            if (_error != null) ...[
-              const SizedBox(height: 10),
-              Text(
-                _error!,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: AppColors.roseHeart,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: _sending ? null : () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          key: const Key('forgot-submit'),
-          onPressed: _sending ? null : _sendReset,
-          child: Text(_sending ? 'Sending...' : 'Send link'),
-        ),
-      ],
     );
   }
 }
