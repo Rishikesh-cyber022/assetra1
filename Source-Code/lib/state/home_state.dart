@@ -24,6 +24,8 @@ class HomeState extends ChangeNotifier {
   bool _isSignedIn = false;
   bool _isGuest = false;
   String? _userEmail;
+  String? _userName;
+  String? _userPhone;
 
   List<String> _favourites = [];
   final Map<String, PaintColor> _roomColors = {};
@@ -38,6 +40,8 @@ class HomeState extends ChangeNotifier {
   bool get isSignedIn => _isSignedIn;
   bool get isGuest => _isGuest;
   String? get userEmail => _userEmail;
+  String? get userName => _userName;
+  String? get userPhone => _userPhone;
   List<String> get favourites => List.unmodifiable(_favourites);
   Map<String, PaintColor> get roomColors => Map.unmodifiable(_roomColors);
   List<PaintColor> get customColors => List.unmodifiable(_customColors);
@@ -126,6 +130,8 @@ class HomeState extends ChangeNotifier {
         _isSignedIn = authMap['signedIn'] as bool? ?? false;
         _isGuest = authMap['guest'] as bool? ?? false;
         _userEmail = authMap['email'] as String?;
+        _userName = authMap['name'] as String?;
+        _userPhone = authMap['phone'] as String?;
       } catch (_) {
         // Ignore malformed auth session.
       }
@@ -140,10 +146,12 @@ class HomeState extends ChangeNotifier {
     _persist();
   }
 
-  void signIn(String email) {
+  void signIn(String email, {String? name, String? phone}) {
     _isSignedIn = true;
     _isGuest = false;
     _userEmail = email.trim();
+    _userName = name?.trim().isEmpty == true ? null : name?.trim();
+    _userPhone = phone?.trim().isEmpty == true ? null : phone?.trim();
     notifyListeners();
     _persist();
   }
@@ -152,6 +160,8 @@ class HomeState extends ChangeNotifier {
     _isSignedIn = true;
     _isGuest = true;
     _userEmail = null;
+    _userName = null;
+    _userPhone = null;
     notifyListeners();
     _persist();
   }
@@ -160,6 +170,8 @@ class HomeState extends ChangeNotifier {
     _isSignedIn = false;
     _isGuest = false;
     _userEmail = null;
+    _userName = null;
+    _userPhone = null;
     notifyListeners();
     _persist();
   }
@@ -309,6 +321,8 @@ class HomeState extends ChangeNotifier {
           'signedIn': _isSignedIn,
           'guest': _isGuest,
           'email': _userEmail,
+          'name': _userName,
+          'phone': _userPhone,
         }),
       );
     } catch (_) {

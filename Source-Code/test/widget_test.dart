@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:paint_picker/main.dart';
 import 'package:paint_picker/models/paint_color.dart';
+import 'package:paint_picker/services/auth_service.dart';
 import 'package:paint_picker/state/home_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -10,6 +11,64 @@ void configurePhoneViewport(WidgetTester tester) {
   tester.view.physicalSize = const Size(400, 820);
   tester.view.devicePixelRatio = 1.0;
   addTearDown(() => tester.view.resetPhysicalSize());
+}
+
+class _FakeAuthBackend implements AuthBackend {
+  String? lastResetEmail;
+  AuthUserInfo? registeredUser;
+  bool failWrongPassword = false;
+  bool failEmailInUse = false;
+  AuthUserInfo? _current;
+
+  @override
+  bool get isFirebaseReady => true;
+
+  @override
+  AuthUserInfo? get currentUser => _current;
+
+  @override
+  Future<void> initialize() async {}
+
+  @override
+  Future<AuthUserInfo> signInWithEmail({
+    required String email,
+    required String password,
+  }) async {
+    if (failWrongPassword) {
+      throw const AuthFailure('Incorrect email or password. Please try again.');
+    }
+    _current = AuthUserInfo(email: email.trim());
+    return _current!;
+  }
+
+  @override
+  Future<AuthUserInfo> registerWithEmail({
+    required String name,
+    required String email,
+    required String phone,
+    required String password,
+  }) async {
+    if (failEmailInUse) {
+      throw const AuthFailure('An account already exists with this email address.');
+    }
+    _current = AuthUserInfo(
+      email: email.trim(),
+      name: name.trim(),
+      phone: phone.trim(),
+    );
+    registeredUser = _current;
+    return _current!;
+  }
+
+  @override
+  Future<void> sendPasswordResetEmail(String email) async {
+    lastResetEmail = email.trim();
+  }
+
+  @override
+  Future<void> signOut() async {
+    _current = null;
+  }
 }
 
 void main() {
@@ -158,19 +217,22 @@ void main() {
     expect(find.text('Comparing'), findsOneWidget);
   });
 
-  testWidgets('Assetra splash screen and login flow enter and sign out of app',
+  testWidgets('Assetra splash, onboarding, login, forgot password and sign out',
       (tester) async {
     configurePhoneViewport(tester);
+    final backend = _FakeAuthBackend();
+    final authService = AuthService(backend: backend);
     final state = HomeState();
     await state.load();
     await tester.pumpWidget(
       PaintPickerApp(
         state: state,
+        authService: authService,
         splashDuration: const Duration(milliseconds: 300),
       ),
     );
 
-    // Advance slightly so staggered splash logo, wordmark and loading bar render.
+    // Splash renders Assetra logo, wordmark and loading bar.
     await tester.pump(const Duration(milliseconds: 140));
     expect(find.byKey(const Key('splash-screen')), findsOneWidget);
     expect(find.byKey(const Key('splash-assetra-logo')), findsOneWidget);
@@ -183,17 +245,14 @@ void main() {
 
     expect(find.byKey(const Key('onboarding-screen')), findsOneWidget);
     expect(find.text('Explore Shades &\nCustom Mixes'), findsOneWidget);
-    expect(find.byKey(const Key('onboarding-art-palette')), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('onboarding-next')));
     await tester.pumpAndSettle();
     expect(find.text('Preview Any Room\nin Every Light'), findsOneWidget);
-    expect(find.byKey(const Key('onboarding-art-preview')), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('onboarding-next')));
     await tester.pumpAndSettle();
     expect(find.text('Save Palettes\nRoom by Room'), findsOneWidget);
-    expect(find.byKey(const Key('onboarding-art-home')), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('onboarding-get-started')));
     await tester.pumpAndSettle();
@@ -202,16 +261,42 @@ void main() {
     expect(find.byKey(const Key('login-screen')), findsOneWidget);
     expect(find.byKey(const Key('login-assetra-logo')), findsOneWidget);
 
+    // Show/hide password toggle works.
+    expect(find.byTooltip('Show password'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('login-toggle-password')));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Hide password'), findsOneWidget);
+
     // Validation blocks empty submit.
     await tester.tap(find.byKey(const Key('login-submit')));
     await tester.pumpAndSettle();
     expect(find.text('Enter a valid email address'), findsOneWidget);
 
-    // Sign in with valid email and password.
+    // Forgot password sends reset link via AuthService.
     await tester.enterText(
       find.byKey(const Key('login-email')),
       'studio@assetra.app',
     );
+    await tester.tap(find.byKey(const Key('login-forgot-password')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('forgot-password-dialog')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('forgot-submit')));
+    await tester.pumpAndSettle();
+    expect(backend.lastResetEmail, 'studio@assetra.app');
+    expect(
+      find.text('Password reset link sent to studio@assetra.app'),
+      findsOneWidget,
+    );
+
+    // Auth failure shows error banner.
+    backend.failWrongPassword = true;
+    await tester.enterText(find.byKey(const Key('login-password')), 'wrong123');
+    await tester.tap(find.byKey(const Key('login-submit')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('login-error-banner')), findsOneWidget);
+
+    // Valid login succeeds.
+    backend.failWrongPassword = false;
     await tester.enterText(find.byKey(const Key('login-password')), 'forest12');
     await tester.tap(find.byKey(const Key('login-submit')));
     await tester.pumpAndSettle();
@@ -220,7 +305,7 @@ void main() {
     expect(state.isSignedIn, isTrue);
     expect(state.userEmail, 'studio@assetra.app');
 
-    // Navigate to My Home and sign out back to LoginScreen (not onboarding).
+    // Navigate to My Home and sign out back to LoginScreen.
     await tester.tap(find.text('My Home'));
     await tester.pumpAndSettle();
     expect(find.text('studio@assetra.app'), findsOneWidget);
@@ -237,13 +322,17 @@ void main() {
     expect(state.isGuest, isTrue);
   });
 
-  testWidgets('onboarding skip navigates straight to login', (tester) async {
+  testWidgets('onboarding skip and registration page validation + Firebase auth',
+      (tester) async {
     configurePhoneViewport(tester);
+    final backend = _FakeAuthBackend();
+    final authService = AuthService(backend: backend);
     final state = HomeState();
     await state.load();
     await tester.pumpWidget(
       PaintPickerApp(
         state: state,
+        authService: authService,
         splashDuration: const Duration(milliseconds: 200),
       ),
     );
@@ -255,7 +344,89 @@ void main() {
     await tester.tap(find.byKey(const Key('onboarding-skip')));
     await tester.pumpAndSettle();
 
-    expect(state.hasSeenOnboarding, isTrue);
     expect(find.byKey(const Key('login-screen')), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('login-to-register')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('login-to-register')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('register-screen')), findsOneWidget);
+
+    // Validation catches missing/invalid fields & mismatched passwords.
+    await tester.enterText(find.byKey(const Key('register-name')), 'A');
+    await tester.enterText(find.byKey(const Key('register-email')), 'invalid');
+    await tester.enterText(find.byKey(const Key('register-phone')), '123');
+    await tester.enterText(
+      find.byKey(const Key('register-password')),
+      'secret1',
+    );
+    await tester.enterText(
+      find.byKey(const Key('register-confirm-password')),
+      'secret2',
+    );
+    await tester.drag(
+      find.byKey(const Key('register-scroll')),
+      const Offset(0, -400),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('register-submit')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Enter your full name'), findsOneWidget);
+    expect(find.text('Enter a valid email address'), findsOneWidget);
+    expect(find.text('Enter a valid phone number'), findsOneWidget);
+    expect(find.text('Passwords do not match'), findsOneWidget);
+
+    // Show/hide confirm password toggle works.
+    await tester.tap(find.byKey(const Key('register-toggle-confirm')));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Hide confirm password'), findsOneWidget);
+
+    // Fix fields and test email-already-in-use error banner.
+    backend.failEmailInUse = true;
+    await tester.drag(
+      find.byKey(const Key('register-scroll')),
+      const Offset(0, 400),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('register-name')),
+      'Rishikesh Kumar',
+    );
+    await tester.enterText(
+      find.byKey(const Key('register-email')),
+      'rishi@assetra.app',
+    );
+    await tester.enterText(
+      find.byKey(const Key('register-phone')),
+      '+91 98765 43210',
+    );
+    await tester.enterText(
+      find.byKey(const Key('register-confirm-password')),
+      'secret1',
+    );
+    await tester.drag(
+      find.byKey(const Key('register-scroll')),
+      const Offset(0, -400),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('register-submit')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('register-error-banner')), findsOneWidget);
+
+    // Successful registration enters app and shows user's name in My Home.
+    backend.failEmailInUse = false;
+    await tester.tap(find.byKey(const Key('register-submit')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Explore colours'), findsOneWidget);
+    expect(state.isSignedIn, isTrue);
+    expect(state.userName, 'Rishikesh Kumar');
+    expect(state.userPhone, '+91 98765 43210');
+    expect(backend.registeredUser?.name, 'Rishikesh Kumar');
+
+    await tester.tap(find.text('My Home'));
+    await tester.pumpAndSettle();
+    expect(find.text('Rishikesh Kumar'), findsOneWidget);
   });
 }

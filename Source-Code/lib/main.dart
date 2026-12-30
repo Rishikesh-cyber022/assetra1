@@ -6,25 +6,38 @@ import 'screens/my_home_screen.dart';
 import 'screens/onboarding_screen.dart';
 import 'screens/preview_screen.dart';
 import 'screens/splash_screen.dart';
+import 'services/auth_service.dart';
 import 'state/home_state.dart';
 import 'theme/app_theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  final authService = AuthService();
+  await authService.initialize();
   final state = HomeState();
   await state.load();
-  runApp(PaintPickerApp(state: state));
+  final firebaseUser = authService.currentUser;
+  if (firebaseUser != null && !state.isSignedIn) {
+    state.signIn(
+      firebaseUser.email,
+      name: firebaseUser.name,
+      phone: firebaseUser.phone,
+    );
+  }
+  runApp(PaintPickerApp(state: state, authService: authService));
 }
 
 class PaintPickerApp extends StatefulWidget {
-  const PaintPickerApp({
+  PaintPickerApp({
     super.key,
     required this.state,
+    AuthService? authService,
     this.skipIntro = false,
     this.splashDuration = const Duration(milliseconds: 1800),
-  });
+  }) : authService = authService ?? AuthService();
 
   final HomeState state;
+  final AuthService authService;
   final bool skipIntro;
   final Duration splashDuration;
 
@@ -60,6 +73,11 @@ class _PaintPickerAppState extends State<PaintPickerApp> {
 
   void _openPreview() => setState(() => _index = 1);
 
+  Future<void> _signOut() async {
+    await widget.authService.signOut();
+    widget.state.signOut();
+  }
+
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
@@ -85,6 +103,7 @@ class _PaintPickerAppState extends State<PaintPickerApp> {
             body = LoginScreen(
               key: const ValueKey('login'),
               state: widget.state,
+              authService: widget.authService,
             );
           } else {
             body = _MainShell(
@@ -93,6 +112,7 @@ class _PaintPickerAppState extends State<PaintPickerApp> {
               state: widget.state,
               onSelectTab: (index) => setState(() => _index = index),
               onOpenPreview: _openPreview,
+              onSignOut: _signOut,
             );
           }
 
@@ -115,12 +135,14 @@ class _MainShell extends StatelessWidget {
     required this.state,
     required this.onSelectTab,
     required this.onOpenPreview,
+    required this.onSignOut,
   });
 
   final int index;
   final HomeState state;
   final ValueChanged<int> onSelectTab;
   final VoidCallback onOpenPreview;
+  final VoidCallback onSignOut;
 
   @override
   Widget build(BuildContext context) {
@@ -136,6 +158,7 @@ class _MainShell extends StatelessWidget {
           MyHomeScreen(
             state: state,
             onOpenPreview: onOpenPreview,
+            onSignOut: onSignOut,
           ),
         ],
       ),

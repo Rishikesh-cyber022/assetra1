@@ -13,10 +13,12 @@ class MyHomeScreen extends StatelessWidget {
     super.key,
     required this.state,
     required this.onOpenPreview,
+    this.onSignOut,
   });
 
   final HomeState state;
   final VoidCallback onOpenPreview;
+  final VoidCallback? onSignOut;
 
   void _previewColor(PaintColor color, {RoomKind? room}) {
     state.selectColor(color);
@@ -47,7 +49,7 @@ class MyHomeScreen extends StatelessWidget {
               padding: const EdgeInsets.only(right: 12),
               child: IconButton.filledTonal(
                 tooltip: 'Sign out',
-                onPressed: state.signOut,
+                onPressed: onSignOut ?? state.signOut,
                 style: IconButton.styleFrom(
                   backgroundColor: AppColors.ivoryCard,
                   foregroundColor: AppColors.forestDeep,
@@ -94,7 +96,7 @@ class MyHomeScreen extends StatelessWidget {
                       AtelierPill(
                         label: state.isGuest
                             ? 'Guest'
-                            : (state.userEmail ?? 'Member'),
+                            : (state.userName ?? state.userEmail ?? 'Member'),
                         backgroundColor: Colors.white.withValues(alpha: 0.12),
                         foregroundColor: AppColors.ivoryCard,
                         borderColor: AppColors.goldBright.withValues(alpha: 0.4),
