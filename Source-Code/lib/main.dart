@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'screens/add_color_screen.dart';
+import 'screens/asset_listing_screen.dart';
 import 'screens/community_screen.dart';
 import 'screens/explore_screen.dart';
 import 'screens/login_screen.dart';
@@ -9,6 +10,7 @@ import 'screens/onboarding_screen.dart';
 import 'screens/preview_screen.dart';
 import 'screens/profile_screen.dart';
 import 'screens/splash_screen.dart';
+import 'services/asset_repository.dart';
 import 'services/auth_service.dart';
 import 'state/home_state.dart';
 import 'theme/app_theme.dart';
@@ -36,12 +38,15 @@ class PaintPickerApp extends StatefulWidget {
     super.key,
     required this.state,
     AuthService? authService,
+    AssetRepository? assetRepository,
     this.skipIntro = false,
     this.splashDuration = const Duration(milliseconds: 1800),
-  }) : authService = authService ?? AuthService();
+  })  : authService = authService ?? AuthService(),
+        assetRepository = assetRepository ?? AssetRepository();
 
   final HomeState state;
   final AuthService authService;
+  final AssetRepository assetRepository;
   final bool skipIntro;
   final Duration splashDuration;
 
@@ -111,6 +116,36 @@ class _PaintPickerAppState extends State<PaintPickerApp> {
     );
   }
 
+  void _openAssetListing(BuildContext navContext) {
+    Navigator.of(navContext).push(
+      PageRouteBuilder<void>(
+        transitionDuration: const Duration(milliseconds: 280),
+        reverseTransitionDuration: const Duration(milliseconds: 220),
+        pageBuilder: (routeContext, _, _) => AssetListingScreen(
+          state: widget.state,
+          repository: widget.assetRepository,
+          onOpenPreview: () => _openPreview(routeContext),
+        ),
+        transitionsBuilder: (_, animation, _, child) {
+          final curved = CurvedAnimation(
+            parent: animation,
+            curve: Curves.easeOutCubic,
+          );
+          return FadeTransition(
+            opacity: curved,
+            child: SlideTransition(
+              position: Tween<Offset>(
+                begin: const Offset(0.04, 0),
+                end: Offset.zero,
+              ).animate(curved),
+              child: child,
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   Future<void> _signOut() async {
     await widget.authService.signOut();
     widget.state.signOut();
@@ -151,6 +186,7 @@ class _PaintPickerAppState extends State<PaintPickerApp> {
               authService: widget.authService,
               onSelectTab: (index) => setState(() => _index = index),
               onOpenPreview: () => _openPreview(context),
+              onOpenAssets: () => _openAssetListing(context),
               onReplayTour: () => _replayTour(context),
               onSignOut: _signOut,
             );
@@ -176,6 +212,7 @@ class _MainShell extends StatelessWidget {
     required this.authService,
     required this.onSelectTab,
     required this.onOpenPreview,
+    required this.onOpenAssets,
     required this.onReplayTour,
     required this.onSignOut,
   });
@@ -185,6 +222,7 @@ class _MainShell extends StatelessWidget {
   final AuthService authService;
   final ValueChanged<int> onSelectTab;
   final VoidCallback onOpenPreview;
+  final VoidCallback onOpenAssets;
   final VoidCallback onReplayTour;
   final VoidCallback onSignOut;
 
@@ -197,12 +235,14 @@ class _MainShell extends StatelessWidget {
           MyHomeScreen(
             state: state,
             onOpenPreview: onOpenPreview,
+            onOpenAssets: onOpenAssets,
             onOpenProfile: () => onSelectTab(4),
             onSignOut: onSignOut,
           ),
           ExploreScreen(
             state: state,
             onOpenPreview: onOpenPreview,
+            onOpenAssets: onOpenAssets,
           ),
           AddColorScreen(
             state: state,

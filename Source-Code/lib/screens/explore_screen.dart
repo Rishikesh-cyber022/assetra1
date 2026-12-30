@@ -64,10 +64,12 @@ class ExploreScreen extends StatefulWidget {
     super.key,
     required this.state,
     required this.onOpenPreview,
+    this.onOpenAssets,
   });
 
   final HomeState state;
   final VoidCallback onOpenPreview;
+  final VoidCallback? onOpenAssets;
 
   @override
   State<ExploreScreen> createState() => _ExploreScreenState();
@@ -159,6 +161,19 @@ class _ExploreScreenState extends State<ExploreScreen> {
         titleSpacing: 10,
         title: const Text('Explore colours'),
         actions: [
+          if (widget.onOpenAssets != null)
+            IconButton.filledTonal(
+              key: const Key('explore-open-assets'),
+              tooltip: 'Asset listing',
+              onPressed: widget.onOpenAssets,
+              style: IconButton.styleFrom(
+                backgroundColor: AppColors.ivoryCard,
+                foregroundColor: AppColors.forestDeep,
+                side: const BorderSide(color: AppColors.hairline),
+              ),
+              icon: const Icon(Icons.view_list_rounded),
+            ),
+          const SizedBox(width: 8),
           Padding(
             padding: const EdgeInsets.only(right: 12),
             child: IconButton.filledTonal(

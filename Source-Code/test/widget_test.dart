@@ -2,7 +2,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:paint_picker/data/paint_catalog.dart';
 import 'package:paint_picker/main.dart';
+import 'package:paint_picker/models/asset_item.dart';
 import 'package:paint_picker/models/paint_color.dart';
+import 'package:paint_picker/services/asset_repository.dart';
 import 'package:paint_picker/services/auth_service.dart';
 import 'package:paint_picker/state/home_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -74,6 +76,21 @@ class _FakeAuthBackend implements AuthBackend {
   Future<void> signOut() async {
     _current = null;
   }
+}
+
+class _FakeAssetBackend implements AssetBackend {
+  _FakeAssetBackend(this.items);
+
+  final List<AssetItem> items;
+
+  @override
+  bool get isFirestoreConnected => true;
+
+  @override
+  Stream<List<AssetItem>> watchAssets() => Stream<List<AssetItem>>.value(items);
+
+  @override
+  Future<List<AssetItem>> fetchAssets() async => items;
 }
 
 void main() {
@@ -622,5 +639,117 @@ void main() {
     await tester.tap(find.byKey(const Key('explore-reset')));
     await tester.pumpAndSettle();
     expect(find.text('25 shades available'), findsOneWidget);
+  });
+
+  testWidgets(
+      'Asset listing page displays Firebase assets, search, filters and sorting',
+      (tester) async {
+    configurePhoneViewport(tester);
+    final state = HomeState();
+    await state.load();
+    final repo = AssetRepository(
+      backend: _FakeAssetBackend([
+        const AssetItem(
+          id: 'fb-forest',
+          name: 'Botanical Forest',
+          family: 'Bold',
+          hex: '#1F4534',
+          finish: 'Matte',
+          lrv: 9,
+          price: 72,
+          roomId: 'living',
+          isFeatured: true,
+        ),
+        const AssetItem(
+          id: 'fb-ivory',
+          name: 'Ivory Silk',
+          family: 'Neutrals',
+          hex: '#FAF6EE',
+          finish: 'Eggshell',
+          lrv: 92,
+          price: 44,
+          roomId: 'bedroom',
+          isFeatured: false,
+        ),
+        const AssetItem(
+          id: 'fb-gold',
+          name: 'Champagne Gold',
+          family: 'Warm',
+          hex: '#C69C43',
+          finish: 'Satin',
+          lrv: 48,
+          price: 68,
+          roomId: 'office',
+          isFeatured: true,
+        ),
+      ]),
+    );
+
+    await tester.pumpWidget(
+      PaintPickerApp(
+        state: state,
+        assetRepository: repo,
+        skipIntro: true,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Open Asset Listing from Home dashboard View All
+    await tester.tap(find.byKey(const Key('home-view-assets')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('asset-listing-screen')), findsOneWidget);
+    expect(find.text('Firebase Live'), findsOneWidget);
+    expect(find.text('3 assets'), findsOneWidget);
+    expect(find.text('Botanical Forest'), findsOneWidget);
+    expect(find.text('Champagne Gold'), findsOneWidget);
+
+    // Search filters Firebase assets live
+    await tester.enterText(find.byKey(const Key('assets-search')), 'Champagne');
+    await tester.pumpAndSettle();
+    expect(find.text('1 asset'), findsOneWidget);
+    expect(find.text('Champagne Gold'), findsOneWidget);
+    expect(find.text('Botanical Forest'), findsNothing);
+
+    await tester.tap(find.byTooltip('Clear asset search'));
+    await tester.pumpAndSettle();
+
+    // Category filter works
+    await tester.tap(find.byKey(const Key('assets-category-featured')));
+    await tester.pumpAndSettle();
+    expect(find.text('2 assets'), findsOneWidget);
+    expect(find.text('Ivory Silk'), findsNothing);
+
+    await tester.tap(find.byKey(const Key('assets-category-all')));
+    await tester.pumpAndSettle();
+
+    // Finish filter works
+    await tester.tap(find.byKey(const Key('assets-finish-button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Eggshell'));
+    await tester.pumpAndSettle();
+    expect(find.text('1 asset'), findsOneWidget);
+    expect(find.text('Ivory Silk'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('assets-finish-button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('All Finishes'));
+    await tester.pumpAndSettle();
+
+    // Sorting by Price (Low-High) puts Ivory Silk ($44) first
+    await tester.tap(find.byKey(const Key('assets-sort-button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Price (Low-High)'));
+    await tester.pumpAndSettle();
+    final ivoryTop = tester.getTopLeft(find.byKey(const Key('asset-card-fb-ivory'))).dy;
+    final goldTop = tester.getTopLeft(find.byKey(const Key('asset-card-fb-gold'))).dy;
+    expect(ivoryTop, lessThan(goldTop));
+
+    // Preview button opens Wall Preview with the selected asset
+    await tester.tap(find.byKey(const Key('asset-preview-fb-ivory')));
+    await tester.pumpAndSettle();
+    expect(find.text('Wall Preview'), findsOneWidget);
+    expect(state.selectedColor.name, 'Ivory Silk');
+    expect(state.room.id, 'bedroom');
   });
 }

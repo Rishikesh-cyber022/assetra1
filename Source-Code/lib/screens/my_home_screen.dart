@@ -15,12 +15,14 @@ class MyHomeScreen extends StatefulWidget {
     super.key,
     required this.state,
     required this.onOpenPreview,
+    this.onOpenAssets,
     this.onOpenProfile,
     this.onSignOut,
   });
 
   final HomeState state;
   final VoidCallback onOpenPreview;
+  final VoidCallback? onOpenAssets;
   final VoidCallback? onOpenProfile;
   final VoidCallback? onSignOut;
 
@@ -392,9 +394,17 @@ class _MyHomeScreenState extends State<MyHomeScreen> {
           const SizedBox(height: 18),
 
           // Asset Statistics Section
-          const AtelierSectionHeader(
+          AtelierSectionHeader(
             title: 'Asset Statistics',
             subtitle: 'Live summary of your rooms, mixes and shade library',
+            trailing: widget.onOpenAssets == null
+                ? null
+                : TextButton.icon(
+                    key: const Key('home-view-assets'),
+                    onPressed: widget.onOpenAssets,
+                    icon: const Icon(Icons.grid_view_rounded, size: 16),
+                    label: const Text('View All'),
+                  ),
           ),
           SmoothEntrance(
             delayIndex: 1,
