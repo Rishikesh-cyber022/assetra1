@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:paint_picker/data/paint_catalog.dart';
 import 'package:paint_picker/main.dart';
 import 'package:paint_picker/models/paint_color.dart';
 import 'package:paint_picker/services/auth_service.dart';
@@ -118,6 +119,11 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('1/6'), findsOneWidget);
+    await tester.drag(
+      find.byKey(const Key('home-scroll')),
+      const Offset(0, -600),
+    );
+    await tester.pumpAndSettle();
     expect(find.textContaining('Alabaster · #F5F1E8'), findsOneWidget);
   });
 
@@ -519,5 +525,67 @@ void main() {
     expect(state.userPhone, '+91 98765 43210');
     expect(backend.registeredUser?.name, 'Rishikesh Kumar');
     expect(find.text('Rishikesh Kumar'), findsOneWidget);
+    expect(find.text('Hello, Rishikesh'), findsOneWidget);
+  });
+
+  testWidgets(
+      'Home dashboard displays welcome, stats, activities, search, notifications and profile shortcut',
+      (tester) async {
+    configurePhoneViewport(tester);
+    final state = HomeState();
+    await state.load();
+    state.signIn('ananya@assetra.app', name: 'Ananya Rao');
+    final teal = kPaintCatalog.firstWhere((c) => c.id == 'deep-teal');
+    state.assignColorToRoom(kRooms.first, teal);
+
+    await tester.pumpWidget(PaintPickerApp(state: state, skipIntro: true));
+    await tester.pumpAndSettle();
+
+    // Welcome banner & Asset Statistics
+    expect(find.text('Hello, Ananya'), findsOneWidget);
+    expect(find.text('Asset Statistics'), findsOneWidget);
+    expect(find.text('Avg. Room LRV'), findsOneWidget);
+    expect(find.text('Shade Library'), findsOneWidget);
+    expect(find.text('13%'), findsOneWidget);
+
+    // Recent Activities & Search filtering
+    await tester.drag(
+      find.byKey(const Key('home-scroll')),
+      const Offset(0, -450),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('home-activities-card')), findsOneWidget);
+    expect(find.text('Painted Living Room with Deep Teal'), findsOneWidget);
+
+    await tester.drag(
+      find.byKey(const Key('home-scroll')),
+      const Offset(0, 450),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byKey(const Key('home-search')), 'Bedroom');
+    await tester.pumpAndSettle();
+    expect(find.text('Bedroom'), findsOneWidget);
+    expect(find.text('Kitchen'), findsNothing);
+
+    await tester.tap(find.byTooltip('Clear dashboard search'));
+    await tester.pumpAndSettle();
+
+    // Notifications bottom sheet clears unread indicator
+    expect(find.byKey(const Key('home-unread-dot')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('home-notifications')));
+    await tester.pumpAndSettle();
+    expect(find.text('Studio Notifications'), findsOneWidget);
+    expect(state.unreadNotifications, 0);
+
+    await tester.tapAt(const Offset(20, 20));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('home-unread-dot')), findsNothing);
+
+    // Profile icon jumps to Profile tab
+    await tester.tap(find.byKey(const Key('home-profile-icon')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('profile-screen')), findsOneWidget);
+    expect(find.text('Ananya Rao'), findsOneWidget);
   });
 }

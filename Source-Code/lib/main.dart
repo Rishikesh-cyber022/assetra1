@@ -197,6 +197,7 @@ class _MainShell extends StatelessWidget {
           MyHomeScreen(
             state: state,
             onOpenPreview: onOpenPreview,
+            onOpenProfile: () => onSelectTab(4),
             onSignOut: onSignOut,
           ),
           ExploreScreen(
