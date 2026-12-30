@@ -6,10 +6,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:paint_picker/data/paint_catalog.dart';
 import 'package:paint_picker/main.dart';
 import 'package:paint_picker/models/asset_item.dart';
+import 'package:paint_picker/models/community_need.dart';
 import 'package:paint_picker/models/paint_color.dart';
 import 'package:paint_picker/screens/asset_form_screen.dart';
 import 'package:paint_picker/services/asset_repository.dart';
 import 'package:paint_picker/services/auth_service.dart';
+import 'package:paint_picker/services/needs_repository.dart';
 import 'package:paint_picker/state/home_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -79,6 +81,41 @@ class _FakeAuthBackend implements AuthBackend {
   @override
   Future<void> signOut() async {
     _current = null;
+  }
+}
+
+class _FakeNeedsBackend implements NeedsBackend {
+  _FakeNeedsBackend([List<CommunityNeed>? initial])
+      : needs = List<CommunityNeed>.from(initial ?? const []);
+
+  final List<CommunityNeed> needs;
+  CommunityNeed? lastSavedNeed;
+  NeedStatus? lastUpdatedStatus;
+  String? lastUpdatedId;
+
+  @override
+  bool get isFirestoreConnected => true;
+
+  @override
+  Stream<List<CommunityNeed>> watchNeeds() => Stream<List<CommunityNeed>>.value(
+        List<CommunityNeed>.unmodifiable(needs),
+      );
+
+  @override
+  Future<void> saveNeed(CommunityNeed need) async {
+    lastSavedNeed = need;
+    needs.removeWhere((item) => item.id == need.id);
+    needs.insert(0, need);
+  }
+
+  @override
+  Future<void> updateNeedStatus(String id, NeedStatus status) async {
+    lastUpdatedId = id;
+    lastUpdatedStatus = status;
+    final idx = needs.indexWhere((item) => item.id == id);
+    if (idx != -1) {
+      needs[idx] = needs[idx].copyWith(status: status);
+    }
   }
 }
 
@@ -1115,5 +1152,142 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('asset-details-screen')), findsOneWidget);
     expect(find.text('Coastal Ivory'), findsWidgets);
+  });
+
+  testWidgets('Community needs screen reports requests, filters, and updates status',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    configurePhoneViewport(tester);
+
+    final authBackend = _FakeAuthBackend();
+    final authService = AuthService(backend: authBackend);
+    await authService.signInWithEmail(
+      email: 'member@assetra.app',
+      password: 'password123',
+    );
+    final assetRepo = AssetRepository(backend: _FakeAssetBackend(const []));
+    final needsBackend = _FakeNeedsBackend([
+      const CommunityNeed(
+        id: 'need-1',
+        title: 'Sage Paint Pots for Community Library',
+        category: 'Wall Paint',
+        description: 'Need 4L matte Sage Whisper for reading room.',
+        location: 'Indiranagar · Bengaluru',
+        urgency: NeedUrgency.high,
+        status: NeedStatus.open,
+        requesterName: 'Ananya Rao',
+        requesterEmail: 'ananya@assetra.app',
+        createdAtMs: 1700000000000,
+      ),
+      const CommunityNeed(
+        id: 'need-2',
+        title: 'Evening Lighting Shade Match',
+        category: 'Colour Consult',
+        description: 'Warm ivory swatches for warm lamps.',
+        location: 'Koregaon Park · Pune',
+        urgency: NeedUrgency.medium,
+        status: NeedStatus.inReview,
+        requesterName: 'Vikram Menon',
+        requesterEmail: 'vikram@assetra.app',
+        createdAtMs: 1699990000000,
+      ),
+    ]);
+    final needsRepo = NeedsRepository(backend: needsBackend);
+
+    await tester.pumpWidget(
+      PaintPickerApp(
+        state: HomeState(),
+        authService: authService,
+        assetRepository: assetRepo,
+        needsRepository: needsRepo,
+        skipIntro: true,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Navigate to Community tab and open Community Needs
+    await tester.tap(find.text('Community'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('community-open-needs')));
+    await tester.tap(find.byKey(const Key('community-open-needs')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('community-needs-screen')), findsOneWidget);
+    expect(find.text('Sage Paint Pots for Community Library'), findsOneWidget);
+    expect(find.text('Evening Lighting Shade Match'), findsOneWidget);
+
+    // Report a new community need via bottom sheet
+    await tester.tap(find.byKey(const Key('needs-report-fab')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('report-need-sheet')), findsOneWidget);
+
+    await tester.enterText(
+      find.byKey(const Key('need-title-input')),
+      'Terracotta Exterior Primer',
+    );
+    await tester.enterText(
+      find.byKey(const Key('need-location-input')),
+      'Jayanagar · Bengaluru',
+    );
+    await tester.enterText(
+      find.byKey(const Key('need-description-input')),
+      'Need 2L breathable mineral primer for courtyard.',
+    );
+    await tester.ensureVisible(find.byKey(const Key('need-submit-button')));
+    await tester.tap(find.byKey(const Key('need-submit-button')));
+    await tester.pumpAndSettle();
+
+    expect(needsBackend.lastSavedNeed?.title, 'Terracotta Exterior Primer');
+    expect(needsBackend.lastSavedNeed?.status, NeedStatus.open);
+    expect(find.text('Terracotta Exterior Primer'), findsOneWidget);
+
+    // Filter by In Review status
+    await tester.tap(find.byKey(const Key('needs-filter-in-review')));
+    await tester.pumpAndSettle();
+    expect(find.text('Evening Lighting Shade Match'), findsOneWidget);
+    expect(find.text('Terracotta Exterior Primer'), findsNothing);
+
+    // Reset filter and search by keyword
+    await tester.tap(find.byKey(const Key('needs-filter-all')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('needs-search')), 'Sage');
+    await tester.pumpAndSettle();
+    expect(find.text('Sage Paint Pots for Community Library'), findsOneWidget);
+    expect(find.text('Evening Lighting Shade Match'), findsNothing);
+
+    await tester.enterText(find.byKey(const Key('needs-search')), '');
+    await tester.pumpAndSettle();
+
+    // Scroll card clearly into view and open timeline sheet for need-1
+    await tester.drag(
+      find.byKey(const Key('needs-scroll')),
+      const Offset(0, -340),
+    );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('need-track-need-1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('need-track-need-1')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('need-status-sheet')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('sheet-status-fulfilled')));
+    await tester.pumpAndSettle();
+    expect(needsBackend.lastUpdatedId, 'need-1');
+    expect(needsBackend.lastUpdatedStatus, NeedStatus.fulfilled);
+
+    // Scroll back up to reveal filter chips and verify tracked state
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('needs-filter-fulfilled')),
+      -200,
+      scrollable: find.descendant(
+        of: find.byKey(const Key('needs-scroll')),
+        matching: find.byType(Scrollable),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('needs-filter-fulfilled')));
+    await tester.pumpAndSettle();
+    expect(find.text('Sage Paint Pots for Community Library'), findsOneWidget);
+    expect(find.text('Evening Lighting Shade Match'), findsNothing);
   });
 }

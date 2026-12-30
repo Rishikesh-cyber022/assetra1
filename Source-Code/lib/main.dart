@@ -13,6 +13,7 @@ import 'screens/profile_screen.dart';
 import 'screens/splash_screen.dart';
 import 'services/asset_repository.dart';
 import 'services/auth_service.dart';
+import 'services/needs_repository.dart';
 import 'state/home_state.dart';
 import 'theme/app_theme.dart';
 import 'widgets/assetra_bottom_nav.dart';
@@ -40,14 +41,17 @@ class PaintPickerApp extends StatefulWidget {
     required this.state,
     AuthService? authService,
     AssetRepository? assetRepository,
+    NeedsRepository? needsRepository,
     this.skipIntro = false,
     this.splashDuration = const Duration(milliseconds: 1800),
   })  : authService = authService ?? AuthService(),
-        assetRepository = assetRepository ?? AssetRepository();
+        assetRepository = assetRepository ?? AssetRepository(),
+        needsRepository = needsRepository ?? NeedsRepository();
 
   final HomeState state;
   final AuthService authService;
   final AssetRepository assetRepository;
+  final NeedsRepository needsRepository;
   final bool skipIntro;
   final Duration splashDuration;
 
@@ -197,6 +201,7 @@ class _PaintPickerAppState extends State<PaintPickerApp> {
               state: widget.state,
               authService: widget.authService,
               assetRepository: widget.assetRepository,
+              needsRepository: widget.needsRepository,
               onSelectTab: (index) => setState(() => _index = index),
               onOpenPreview: () => _openPreview(context),
               onOpenAssets: () => _openAssetListing(context),
@@ -225,6 +230,7 @@ class _MainShell extends StatelessWidget {
     required this.state,
     required this.authService,
     required this.assetRepository,
+    required this.needsRepository,
     required this.onSelectTab,
     required this.onOpenPreview,
     required this.onOpenAssets,
@@ -237,6 +243,7 @@ class _MainShell extends StatelessWidget {
   final HomeState state;
   final AuthService authService;
   final AssetRepository assetRepository;
+  final NeedsRepository needsRepository;
   final ValueChanged<int> onSelectTab;
   final VoidCallback onOpenPreview;
   final VoidCallback onOpenAssets;
@@ -270,6 +277,7 @@ class _MainShell extends StatelessWidget {
           CommunityScreen(
             state: state,
             repository: assetRepository,
+            needsRepository: needsRepository,
             onOpenPreview: onOpenPreview,
           ),
           ProfileScreen(
