@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../models/paint_color.dart';
 import '../services/activity_repository.dart';
 import '../services/learning_repository.dart';
+import '../services/notifications_repository.dart';
 import '../state/home_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/assetra_logo.dart';
@@ -10,6 +11,7 @@ import '../widgets/atelier_components.dart';
 import '../widgets/color_swatch.dart';
 import '../widgets/room_preview.dart';
 import 'activity_tracker_screen.dart';
+import 'notifications_screen.dart';
 
 /// Modern Home Dashboard displaying greeting, profile, notifications, search,
 /// asset statistics, recent activities, rooms, favourites and custom mixes.
@@ -20,6 +22,7 @@ class MyHomeScreen extends StatefulWidget {
     required this.onOpenPreview,
     this.activityRepository,
     this.learningRepository,
+    this.notificationsRepository,
     this.onOpenAssets,
     this.onOpenProfile,
     this.onSignOut,
@@ -29,6 +32,7 @@ class MyHomeScreen extends StatefulWidget {
   final VoidCallback onOpenPreview;
   final ActivityRepository? activityRepository;
   final LearningRepository? learningRepository;
+  final NotificationsRepository? notificationsRepository;
   final VoidCallback? onOpenAssets;
   final VoidCallback? onOpenProfile;
   final VoidCallback? onSignOut;
@@ -68,6 +72,18 @@ class _MyHomeScreenState extends State<MyHomeScreen> {
           state: widget.state,
           repository: widget.activityRepository ?? ActivityRepository(),
           learningRepository: widget.learningRepository,
+        ),
+      ),
+    );
+  }
+
+  void _openNotificationsPage() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => NotificationsScreen(
+          state: widget.state,
+          repository:
+              widget.notificationsRepository ?? NotificationsRepository(),
         ),
       ),
     );
@@ -154,7 +170,7 @@ class _MyHomeScreenState extends State<MyHomeScreen> {
                   )
                 else
                   ConstrainedBox(
-                    constraints: const BoxConstraints(maxHeight: 280),
+                    constraints: const BoxConstraints(maxHeight: 240),
                     child: ListView.separated(
                       shrinkWrap: true,
                       itemCount: items.take(6).length,
@@ -195,6 +211,20 @@ class _MyHomeScreenState extends State<MyHomeScreen> {
                       },
                     ),
                   ),
+                const SizedBox(height: 12),
+                FilledButton.icon(
+                  key: const Key('sheet-open-notifications'),
+                  onPressed: () {
+                    Navigator.of(sheetContext).pop();
+                    _openNotificationsPage();
+                  },
+                  icon: const Icon(
+                    Icons.notifications_active_outlined,
+                    color: AppColors.goldBright,
+                    size: 18,
+                  ),
+                  label: const Text('View All Notifications'),
+                ),
               ],
             ),
           ),

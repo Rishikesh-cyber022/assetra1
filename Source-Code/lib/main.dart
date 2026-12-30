@@ -17,6 +17,7 @@ import 'services/auth_service.dart';
 import 'services/learning_repository.dart';
 import 'services/members_repository.dart';
 import 'services/needs_repository.dart';
+import 'services/notifications_repository.dart';
 import 'state/home_state.dart';
 import 'theme/app_theme.dart';
 import 'widgets/assetra_bottom_nav.dart';
@@ -48,6 +49,7 @@ class PaintPickerApp extends StatefulWidget {
     MembersRepository? membersRepository,
     LearningRepository? learningRepository,
     ActivityRepository? activityRepository,
+    NotificationsRepository? notificationsRepository,
     this.skipIntro = false,
     this.splashDuration = const Duration(milliseconds: 1800),
   })  : authService = authService ?? AuthService(),
@@ -55,7 +57,9 @@ class PaintPickerApp extends StatefulWidget {
         needsRepository = needsRepository ?? NeedsRepository(),
         membersRepository = membersRepository ?? MembersRepository(),
         learningRepository = learningRepository ?? LearningRepository(),
-        activityRepository = activityRepository ?? ActivityRepository();
+        activityRepository = activityRepository ?? ActivityRepository(),
+        notificationsRepository =
+            notificationsRepository ?? NotificationsRepository();
 
   final HomeState state;
   final AuthService authService;
@@ -64,6 +68,7 @@ class PaintPickerApp extends StatefulWidget {
   final MembersRepository membersRepository;
   final LearningRepository learningRepository;
   final ActivityRepository activityRepository;
+  final NotificationsRepository notificationsRepository;
   final bool skipIntro;
   final Duration splashDuration;
 
@@ -217,6 +222,7 @@ class _PaintPickerAppState extends State<PaintPickerApp> {
               membersRepository: widget.membersRepository,
               learningRepository: widget.learningRepository,
               activityRepository: widget.activityRepository,
+              notificationsRepository: widget.notificationsRepository,
               onSelectTab: (index) => setState(() => _index = index),
               onOpenPreview: () => _openPreview(context),
               onOpenAssets: () => _openAssetListing(context),
@@ -249,6 +255,7 @@ class _MainShell extends StatelessWidget {
     required this.membersRepository,
     required this.learningRepository,
     required this.activityRepository,
+    required this.notificationsRepository,
     required this.onSelectTab,
     required this.onOpenPreview,
     required this.onOpenAssets,
@@ -265,6 +272,7 @@ class _MainShell extends StatelessWidget {
   final MembersRepository membersRepository;
   final LearningRepository learningRepository;
   final ActivityRepository activityRepository;
+  final NotificationsRepository notificationsRepository;
   final ValueChanged<int> onSelectTab;
   final VoidCallback onOpenPreview;
   final VoidCallback onOpenAssets;
@@ -282,6 +290,7 @@ class _MainShell extends StatelessWidget {
             state: state,
             activityRepository: activityRepository,
             learningRepository: learningRepository,
+            notificationsRepository: notificationsRepository,
             onOpenPreview: onOpenPreview,
             onOpenAssets: onOpenAssets,
             onOpenProfile: () => onSelectTab(4),
@@ -310,6 +319,7 @@ class _MainShell extends StatelessWidget {
             authService: authService,
             learningRepository: learningRepository,
             activityRepository: activityRepository,
+            notificationsRepository: notificationsRepository,
             onSignOut: onSignOut,
             onReplayTour: onReplayTour,
           ),

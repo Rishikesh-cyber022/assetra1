@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:paint_picker/data/paint_catalog.dart';
 import 'package:paint_picker/main.dart';
 import 'package:paint_picker/models/activity_record.dart';
+import 'package:paint_picker/models/app_notification.dart';
 import 'package:paint_picker/models/asset_item.dart';
 import 'package:paint_picker/models/community_member.dart';
 import 'package:paint_picker/models/community_need.dart';
@@ -17,6 +18,7 @@ import 'package:paint_picker/services/auth_service.dart';
 import 'package:paint_picker/services/learning_repository.dart';
 import 'package:paint_picker/services/members_repository.dart';
 import 'package:paint_picker/services/needs_repository.dart';
+import 'package:paint_picker/services/notifications_repository.dart';
 import 'package:paint_picker/state/home_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -184,6 +186,43 @@ class _FakeActivityBackend implements ActivityBackend {
     lastSavedEntry = entry;
     entries.removeWhere((item) => item.id == entry.id);
     entries.insert(0, entry);
+  }
+}
+
+class _FakeNotificationsBackend implements NotificationsBackend {
+  _FakeNotificationsBackend([List<AppNotification>? initial])
+      : items = List<AppNotification>.from(initial ?? const []);
+
+  final List<AppNotification> items;
+  final Map<String, bool> savedReadStates = <String, bool>{};
+  List<String> lastMarkAllIds = <String>[];
+
+  @override
+  bool get isFirestoreConnected => true;
+
+  @override
+  Stream<List<AppNotification>> watchNotifications() =>
+      Stream<List<AppNotification>>.value(
+        List<AppNotification>.unmodifiable(items),
+      );
+
+  @override
+  Future<void> saveReadState(String id, bool isRead) async {
+    savedReadStates[id] = isRead;
+    final idx = items.indexWhere((e) => e.id == id);
+    if (idx != -1) {
+      items[idx] = items[idx].copyWith(isRead: isRead);
+    }
+  }
+
+  @override
+  Future<void> markAllRead(List<String> ids) async {
+    lastMarkAllIds = List<String>.from(ids);
+    for (var i = 0; i < items.length; i++) {
+      if (ids.contains(items[i].id)) {
+        items[i] = items[i].copyWith(isRead: true);
+      }
+    }
   }
 }
 
@@ -1896,5 +1935,164 @@ void main() {
       tester.widget<Text>(find.byKey(const Key('tracker-hours-count'))).data,
       '6.5h',
     );
+  });
+
+  testWidgets(
+      'Notifications page shows asset updates, community requests, alerts and read/unread toggles',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    configurePhoneViewport(tester);
+
+    final authBackend = _FakeAuthBackend();
+    final authService = AuthService(backend: authBackend);
+    await authService.signInWithEmail(
+      email: 'inbox@assetra.app',
+      password: 'password123',
+    );
+    final homeState = HomeState();
+    homeState.signIn('inbox@assetra.app', name: 'Ananya Rao');
+
+    final assetRepo = AssetRepository(backend: _FakeAssetBackend(const []));
+    final notificationsBackend = _FakeNotificationsBackend();
+    final notificationsRepo = NotificationsRepository(
+      backend: notificationsBackend,
+    );
+
+    await tester.pumpWidget(
+      PaintPickerApp(
+        state: homeState,
+        authService: authService,
+        assetRepository: assetRepo,
+        notificationsRepository: notificationsRepo,
+        skipIntro: true,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Open Studio Notifications sheet from Home bell icon and navigate to full page
+    await tester.tap(find.byKey(const Key('home-notifications')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(
+      find.byKey(const Key('sheet-open-notifications')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('sheet-open-notifications')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('notifications-screen')), findsOneWidget);
+    expect(find.text('4 unread'), findsOneWidget);
+    expect(find.text('Botanical Forest Stock Refreshed'), findsOneWidget);
+
+    final notifScrollable = find
+        .descendant(
+          of: find.byKey(const Key('notifications-scroll')),
+          matching: find.byType(Scrollable),
+        )
+        .first;
+
+    // Filter by Important Alert
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('notifications-filter-alerts')),
+      140,
+      scrollable: notifScrollable,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('notifications-filter-alerts')));
+    await tester.pumpAndSettle();
+    expect(find.text('Humidity Advisory for Exterior Coats'), findsOneWidget);
+    expect(find.text('Botanical Forest Stock Refreshed'), findsNothing);
+
+    // Filter by Community Request
+    await tester.tap(find.byKey(const Key('notifications-filter-requests')));
+    await tester.pumpAndSettle();
+    expect(find.text('New Request: Sage Paint Pots'), findsOneWidget);
+
+    // Reset filter and toggle single notification read -> unread -> read
+    await tester.tap(find.byKey(const Key('notifications-filter-all')));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('notification-toggle-read-notif-asset-1')),
+      160,
+      scrollable: notifScrollable,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const Key('notification-toggle-read-notif-asset-1')),
+    );
+    await tester.pumpAndSettle();
+    expect(notificationsBackend.savedReadStates['notif-asset-1'], isTrue);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('notification-status-pill-notif-asset-1')),
+        matching: find.text('Read'),
+      ),
+      findsOneWidget,
+    );
+
+    // Scroll back up to verify unread counter decreased to 3 unread
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('notifications-unread-badge')),
+      -160,
+      scrollable: notifScrollable,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('3 unread'), findsOneWidget);
+
+    // Toggle back to unread
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('notification-toggle-read-notif-asset-1')),
+      160,
+      scrollable: notifScrollable,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const Key('notification-toggle-read-notif-asset-1')),
+    );
+    await tester.pumpAndSettle();
+    expect(notificationsBackend.savedReadStates['notif-asset-1'], isFalse);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('notification-status-pill-notif-asset-1')),
+        matching: find.text('Unread'),
+      ),
+      findsOneWidget,
+    );
+
+    // Scroll up to summary card, verify 4 unread, and mark all read
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('notifications-mark-all-read')),
+      -160,
+      scrollable: notifScrollable,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('4 unread'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('notifications-mark-all-read')));
+    await tester.pumpAndSettle();
+    expect(notificationsBackend.lastMarkAllIds.length, 4);
+    expect(find.text('0 unread'), findsOneWidget);
+
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('notifications-filter-unread')),
+      140,
+      scrollable: notifScrollable,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('notifications-filter-unread')));
+    await tester.pumpAndSettle();
+    expect(find.text('No matching notifications'), findsOneWidget);
+
+    // Navigate back and verify entry from Profile tab
+    await tester.tap(find.byKey(const Key('notifications-back')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Profile'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(
+      find.byKey(const Key('profile-notifications')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('profile-notifications')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('notifications-screen')), findsOneWidget);
+    expect(find.text('0 unread'), findsOneWidget);
   });
 }
