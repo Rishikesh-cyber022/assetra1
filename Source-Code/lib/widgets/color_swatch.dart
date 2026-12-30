@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../models/paint_color.dart';
+import '../theme/app_theme.dart';
 
 /// A catalogue colour card used in the Explore grid.
 class ColorSwatchTile extends StatelessWidget {
@@ -22,46 +23,83 @@ class ColorSwatchTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Material(
-      color: theme.colorScheme.surface,
-      borderRadius: BorderRadius.circular(18),
-      clipBehavior: Clip.antiAlias,
-      elevation: selected ? 0 : 0.5,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(18),
-        child: Container(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-              color: selected ? theme.colorScheme.primary : Colors.black12,
-              width: selected ? 2.5 : 1,
-            ),
-          ),
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOutCubic,
+      decoration: BoxDecoration(
+        color: AppColors.ivoryCard,
+        borderRadius: BorderRadius.circular(AppRadii.card),
+        border: Border.all(
+          color: selected ? AppColors.gold : AppColors.hairline,
+          width: selected ? 2.2 : 1,
+        ),
+        boxShadow: selected
+            ? [
+                BoxShadow(
+                  color: AppColors.gold.withValues(alpha: 0.22),
+                  blurRadius: 16,
+                  offset: const Offset(0, 6),
+                ),
+              ]
+            : AppShadows.card,
+      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(AppRadii.card),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(AppRadii.card),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Expanded(
                 child: Stack(
+                  fit: StackFit.expand,
                   children: [
-                    ColoredBox(color: color.color),
-                    Positioned(
-                      top: 6,
-                      right: 6,
-                      child: IconButton.filledTonal(
-                        onPressed: onFavourite,
-                        iconSize: 18,
-                        visualDensity: VisualDensity.compact,
-                        constraints: const BoxConstraints.tightFor(
-                            width: 32, height: 32),
-                        style: IconButton.styleFrom(
-                          backgroundColor: Colors.white.withValues(alpha: 0.88),
-                          foregroundColor: favourite
-                              ? const Color(0xFFC97B5D)
-                              : Colors.black54,
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [
+                            Color.lerp(color.color, Colors.white, 0.06)!,
+                            color.color,
+                            Color.lerp(color.color, Colors.black, 0.04)!,
+                          ],
                         ),
-                        icon: Icon(
-                          favourite ? Icons.favorite : Icons.favorite_border,
+                      ),
+                    ),
+                    Positioned(
+                      top: 8,
+                      right: 8,
+                      child: Material(
+                        color: AppColors.ivoryCard.withValues(alpha: 0.92),
+                        shape: const CircleBorder(
+                          side: BorderSide(color: AppColors.hairline),
+                        ),
+                        child: InkWell(
+                          customBorder: const CircleBorder(),
+                          onTap: onFavourite,
+                          child: SizedBox(
+                            width: 34,
+                            height: 34,
+                            child: AnimatedSwitcher(
+                              duration: const Duration(milliseconds: 200),
+                              transitionBuilder: (child, anim) =>
+                                  ScaleTransition(scale: anim, child: child),
+                              child: Icon(
+                                favourite
+                                    ? Icons.favorite_rounded
+                                    : Icons.favorite_border_rounded,
+                                key: ValueKey<bool>(favourite),
+                                size: 17,
+                                color: favourite
+                                    ? AppColors.roseHeart
+                                    : AppColors.inkMuted,
+                              ),
+                            ),
+                          ),
                         ),
                       ),
                     ),
@@ -71,23 +109,47 @@ class ColorSwatchTile extends StatelessWidget {
                         bottom: 8,
                         child: Container(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 8, vertical: 3),
-                          decoration: BoxDecoration(
-                            color: Colors.black54,
-                            borderRadius: BorderRadius.circular(20),
+                            horizontal: 9,
+                            vertical: 4,
                           ),
-                          child: const Text(
-                            'Selected',
-                            style: TextStyle(
-                                color: Colors.white, fontSize: 10),
+                          decoration: BoxDecoration(
+                            color: AppColors.forestDeep.withValues(alpha: 0.90),
+                            borderRadius: BorderRadius.circular(AppRadii.pill),
+                            border: Border.all(color: AppColors.goldBright),
+                          ),
+                          child: const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.check_circle_rounded,
+                                size: 12,
+                                color: AppColors.goldBright,
+                              ),
+                              SizedBox(width: 4),
+                              Text(
+                                'Selected',
+                                style: TextStyle(
+                                  color: AppColors.ivoryCard,
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w600,
+                                  letterSpacing: 0.2,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ),
                   ],
                 ),
               ),
-              Padding(
+              Container(
                 padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+                decoration: const BoxDecoration(
+                  color: AppColors.ivoryCard,
+                  border: Border(
+                    top: BorderSide(color: AppColors.hairline, width: 0.8),
+                  ),
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -95,16 +157,48 @@ class ColorSwatchTile extends StatelessWidget {
                       color.name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                          fontWeight: FontWeight.w600, fontSize: 14),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      color.hex,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                        letterSpacing: 0.4,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.forestDeep,
                       ),
+                    ),
+                    const SizedBox(height: 5),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            color.hex,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              fontSize: 11,
+                              color: AppColors.inkMuted,
+                              fontWeight: FontWeight.w600,
+                              letterSpacing: 0.2,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.sageTint,
+                            borderRadius: BorderRadius.circular(AppRadii.pill),
+                          ),
+                          child: Text(
+                            color.finish,
+                            style: const TextStyle(
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.forest,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -117,7 +211,7 @@ class ColorSwatchTile extends StatelessWidget {
   }
 }
 
-/// A compact circular swatch with an optional selection ring.
+/// A compact circular swatch with an animated gold/forest selection ring.
 class ColorDot extends StatelessWidget {
   const ColorDot({
     super.key,
@@ -132,27 +226,37 @@ class ColorDot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOutCubic,
       width: size,
       height: size,
+      padding: EdgeInsets.all(selected ? 2.5 : 0),
       decoration: BoxDecoration(
-        color: color,
         shape: BoxShape.circle,
         border: Border.all(
-          color: selected ? Theme.of(context).colorScheme.primary : Colors.black12,
-          width: selected ? 3 : 1,
+          color: selected ? AppColors.gold : AppColors.hairline,
+          width: selected ? 2.2 : 1,
         ),
         boxShadow: selected
             ? [
                 BoxShadow(
-                  color: Theme.of(context)
-                      .colorScheme
-                      .primary
-                      .withValues(alpha: 0.25),
-                  blurRadius: 8,
+                  color: AppColors.gold.withValues(alpha: 0.30),
+                  blurRadius: 10,
+                  offset: const Offset(0, 2),
                 ),
               ]
             : null,
+      ),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: color,
+          shape: BoxShape.circle,
+          border: Border.all(
+            color: Colors.black.withValues(alpha: 0.08),
+            width: 0.8,
+          ),
+        ),
       ),
     );
   }

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../models/paint_color.dart';
+import '../theme/app_theme.dart';
 
 /// Lets the user mix a custom wall colour and give it a name.
 class CustomColorDialog extends StatefulWidget {
@@ -13,9 +14,10 @@ class CustomColorDialog extends StatefulWidget {
 class _CustomColorDialogState extends State<CustomColorDialog> {
   HSVColor _hsv = HSVColor.fromColor(const Color(0xFFB9C7B5));
   final _nameController = TextEditingController();
-  final _hexController = TextEditingController(text: '#B9C7B5');
+  final _hexController = TextEditingController(text: 'B9C7B5');
   String _finish = 'Matte';
   String? _hexError;
+  bool _syncingSlider = false;
 
   @override
   void initState() {
@@ -25,6 +27,7 @@ class _CustomColorDialogState extends State<CustomColorDialog> {
   }
 
   void _syncFromHex() {
+    if (_syncingSlider) return;
     final text = _hexController.text.trim().replaceAll('#', '');
     final ok = RegExp(r'^([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$').hasMatch(text);
     if (ok) {
@@ -38,11 +41,17 @@ class _CustomColorDialogState extends State<CustomColorDialog> {
   }
 
   void _updateHsv(HSVColor value) {
+    _syncingSlider = true;
+    final hexWithoutHash = PaintColor.toHex(value.toColor()).substring(1);
     setState(() {
       _hsv = value;
       _hexError = null;
-      _hexController.text = PaintColor.toHex(value.toColor());
+      _hexController.value = TextEditingValue(
+        text: hexWithoutHash,
+        selection: TextSelection.collapsed(offset: hexWithoutHash.length),
+      );
     });
+    _syncingSlider = false;
   }
 
   @override
@@ -55,36 +64,94 @@ class _CustomColorDialogState extends State<CustomColorDialog> {
   @override
   Widget build(BuildContext context) {
     final color = _hsv.toColor();
+    final lrv = (color.computeLuminance() * 100).round().clamp(1, 99);
+    final isLight = color.computeLuminance() > 0.45;
     final theme = Theme.of(context);
+
     return AlertDialog(
-      title: const Text('Create a colour'),
+      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+      titlePadding: const EdgeInsets.fromLTRB(22, 22, 22, 8),
+      contentPadding: const EdgeInsets.fromLTRB(22, 8, 22, 16),
+      actionsPadding: const EdgeInsets.fromLTRB(22, 0, 22, 18),
+      title: Row(
+        children: [
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              color: AppColors.sageTint,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: AppColors.goldBorder),
+            ),
+            child: const Icon(
+              Icons.tune_rounded,
+              size: 18,
+              color: AppColors.forestDeep,
+            ),
+          ),
+          const SizedBox(width: 10),
+          const Expanded(
+            child: Text(
+              'Create a colour',
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ],
+      ),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              height: 96,
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 160),
+              height: 108,
               width: double.infinity,
               decoration: BoxDecoration(
                 color: color,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: Colors.black12),
+                borderRadius: BorderRadius.circular(AppRadii.card),
+                border: Border.all(color: AppColors.goldBorder, width: 1.4),
+                boxShadow: AppShadows.card,
               ),
-              child: Align(
-                alignment: Alignment.bottomLeft,
-                child: Padding(
-                  padding: const EdgeInsets.all(10),
-                  child: Text(
-                    PaintColor.toHex(color),
-                    style: TextStyle(
-                      color: color.computeLuminance() > 0.45
-                          ? Colors.black87
-                          : Colors.white,
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: 0.6,
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Align(
+                      alignment: Alignment.topRight,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: (isLight ? Colors.black : Colors.white)
+                              .withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(AppRadii.pill),
+                        ),
+                        child: Text(
+                          'LRV $lrv%',
+                          style: TextStyle(
+                            color: isLight ? Colors.black87 : Colors.white,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
                     ),
-                  ),
+                    Text(
+                      PaintColor.toHex(color),
+                      style: TextStyle(
+                        color: isLight ? Colors.black87 : Colors.white,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.9,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -107,13 +174,12 @@ class _CustomColorDialogState extends State<CustomColorDialog> {
               max: 1,
               onChanged: (v) => _updateHsv(_hsv.withValue(v)),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 12),
             TextField(
               key: const Key('custom-color-name'),
               controller: _nameController,
               decoration: const InputDecoration(
                 labelText: 'Colour name',
-                border: OutlineInputBorder(),
                 isDense: true,
               ),
               textCapitalization: TextCapitalization.words,
@@ -124,11 +190,13 @@ class _CustomColorDialogState extends State<CustomColorDialog> {
               controller: _hexController,
               decoration: InputDecoration(
                 labelText: 'Hex code',
-                border: const OutlineInputBorder(),
                 isDense: true,
                 errorText: _hexError,
                 prefixText: '#',
-                prefixStyle: theme.textTheme.bodyMedium,
+                prefixStyle: theme.textTheme.bodyMedium?.copyWith(
+                  color: AppColors.forestDeep,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
             const SizedBox(height: 12),
@@ -145,7 +213,7 @@ class _CustomColorDialogState extends State<CustomColorDialog> {
           onPressed: () => Navigator.pop(context),
           child: const Text('Cancel'),
         ),
-        FilledButton(
+        FilledButton.icon(
           onPressed: _hexError != null
               ? null
               : () => Navigator.pop(
@@ -156,11 +224,12 @@ class _CustomColorDialogState extends State<CustomColorDialog> {
                       family: 'Custom',
                       hex: PaintColor.toHex(color),
                       finish: _finish,
-                      lrv: (color.computeLuminance() * 100).round().clamp(1, 99),
+                      lrv: lrv,
                       isCustom: true,
                     ),
                   ),
-          child: const Text('Use colour'),
+          icon: const Icon(Icons.check_rounded, size: 18),
+          label: const Text('Use colour'),
         ),
       ],
     );
@@ -185,8 +254,14 @@ class _SliderRow extends StatelessWidget {
     return Row(
       children: [
         SizedBox(
-          width: 84,
-          child: Text(label, style: Theme.of(context).textTheme.bodySmall),
+          width: 78,
+          child: Text(
+            label,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.ink,
+                ),
+          ),
         ),
         Expanded(
           child: Slider(
@@ -218,9 +293,9 @@ class DropdownButtonFormString extends StatelessWidget {
     return DropdownButtonFormField<String>(
       initialValue: value,
       isDense: true,
+      dropdownColor: AppColors.ivoryCard,
       decoration: const InputDecoration(
         labelText: 'Finish',
-        border: OutlineInputBorder(),
       ),
       items: items
           .map((item) => DropdownMenuItem(value: item, child: Text(item)))

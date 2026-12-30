@@ -3,8 +3,9 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../models/paint_color.dart';
+import '../theme/app_theme.dart';
 
-/// Paints a simple illustrated interior with the chosen wall colour applied.
+/// Paints an illustrated interior with the chosen wall colour and finish applied.
 class RoomPainter extends CustomPainter {
   RoomPainter({
     required this.room,
@@ -12,6 +13,7 @@ class RoomPainter extends CustomPainter {
     required this.lighting,
     required this.showTrim,
     this.compact = false,
+    this.animatedColor,
   });
 
   final RoomKind room;
@@ -19,6 +21,7 @@ class RoomPainter extends CustomPainter {
   final Lighting lighting;
   final bool showTrim;
   final bool compact;
+  final Color? animatedColor;
 
   static const _cream = Color(0xFFF8F5EF);
   static const _trim = Color(0xFFEFEAE1);
@@ -32,12 +35,13 @@ class RoomPainter extends CustomPainter {
     final top = h * 0.10;
     final floorY = h * 0.68;
 
-    final wall = _litWall(wallColor.color);
+    final wall = _litWall(animatedColor ?? wallColor.color);
 
     // Ceiling
     _fill(canvas, Rect.fromLTWH(0, 0, w, top), _lit(_cream));
 
     // Back wall with a soft vertical gradient for depth
+    final wallRect = Rect.fromLTWH(0, top, w, floorY - top);
     final wallPaint = Paint()
       ..shader = LinearGradient(
         begin: Alignment.topCenter,
@@ -47,8 +51,30 @@ class RoomPainter extends CustomPainter {
           wall,
           _darken(wall, 0.06),
         ],
-      ).createShader(Rect.fromLTWH(0, top, w, floorY - top));
-    canvas.drawRect(Rect.fromLTWH(0, top, w, floorY - top), wallPaint);
+      ).createShader(wallRect);
+    canvas.drawRect(wallRect, wallPaint);
+
+    // Subtle specular sheen reflecting paint finish (Eggshell / Satin / Gloss)
+    final sheenAlpha = switch (wallColor.finish) {
+      'Gloss' => 0.18,
+      'Satin' => 0.11,
+      'Eggshell' => 0.05,
+      _ => 0.0,
+    };
+    if (sheenAlpha > 0) {
+      final sheenPaint = Paint()
+        ..shader = LinearGradient(
+          begin: const Alignment(-0.7, -0.8),
+          end: const Alignment(0.9, 0.6),
+          colors: [
+            Colors.transparent,
+            Colors.white.withValues(alpha: sheenAlpha),
+            Colors.transparent,
+          ],
+          stops: const [0.15, 0.52, 0.85],
+        ).createShader(wallRect);
+      canvas.drawRect(wallRect, sheenPaint);
+    }
 
     // Window light wash on the wall
     final glow = Paint()
@@ -61,8 +87,8 @@ class RoomPainter extends CustomPainter {
               : const Color(0x36FFF4DE),
           Colors.transparent,
         ],
-      ).createShader(Rect.fromLTWH(0, top, w, floorY - top));
-    canvas.drawRect(Rect.fromLTWH(0, top, w, floorY - top), glow);
+      ).createShader(wallRect);
+    canvas.drawRect(wallRect, glow);
 
     if (showTrim && !compact) _drawMoulding(canvas, w, h, floorY);
 
@@ -160,7 +186,6 @@ class RoomPainter extends CustomPainter {
     for (var y = floorY + spacing; y < h; y += spacing) {
       canvas.drawLine(Offset(0, y), Offset(w, y), plank);
     }
-    // Subtle perspective seams
     for (var i = 1; i < 5; i++) {
       final x = w * i / 5;
       canvas.drawLine(
@@ -169,8 +194,8 @@ class RoomPainter extends CustomPainter {
         plank,
       );
     }
-    // Floor-to-wall shadow
-    _fill(canvas, Rect.fromLTWH(0, floorY, w, h * 0.015), const Color(0x1A000000));
+    _fill(canvas, Rect.fromLTWH(0, floorY, w, h * 0.015),
+        const Color(0x1A000000));
   }
 
   void _drawWindow(Canvas canvas, double w, double h) {
@@ -180,8 +205,11 @@ class RoomPainter extends CustomPainter {
     final bottom = h * 0.51;
     final frame = _lit(_cream);
 
-    _fill(canvas, Rect.fromLTWH(left - w * 0.012, top - h * 0.012,
-        right - left + w * 0.024, bottom - top + h * 0.024), frame);
+    _fill(
+        canvas,
+        Rect.fromLTWH(left - w * 0.012, top - h * 0.012,
+            right - left + w * 0.024, bottom - top + h * 0.024),
+        frame);
 
     final skyColors = switch (lighting) {
       Lighting.day => [const Color(0xFFB7D9F0), const Color(0xFFE9F4FB)],
@@ -194,7 +222,8 @@ class RoomPainter extends CustomPainter {
         end: Alignment.bottomCenter,
         colors: skyColors,
       ).createShader(Rect.fromLTWH(left, top, right - left, bottom - top));
-    canvas.drawRect(Rect.fromLTWH(left, top, right - left, bottom - top), glass);
+    canvas.drawRect(
+        Rect.fromLTWH(left, top, right - left, bottom - top), glass);
 
     if (lighting == Lighting.night && !compact) {
       canvas.drawCircle(
@@ -204,20 +233,24 @@ class RoomPainter extends CustomPainter {
       );
     }
 
-    // Mullions
-    _fill(canvas,
-        Rect.fromLTWH((left + right) / 2 - w * 0.005, top, w * 0.01, bottom - top),
+    _fill(
+        canvas,
+        Rect.fromLTWH((left + right) / 2 - w * 0.005, top, w * 0.01,
+            bottom - top),
         frame);
-    _fill(canvas,
-        Rect.fromLTWH(left, (top + bottom) / 2 - h * 0.006, right - left, h * 0.012),
+    _fill(
+        canvas,
+        Rect.fromLTWH(left, (top + bottom) / 2 - h * 0.006, right - left,
+            h * 0.012),
         frame);
 
-    // Sill
-    _fill(canvas,
-        Rect.fromLTWH(left - w * 0.025, bottom,
-            right - left + w * 0.05, h * 0.018),
+    _fill(
+        canvas,
+        Rect.fromLTWH(
+            left - w * 0.025, bottom, right - left + w * 0.05, h * 0.018),
         frame);
-    _fill(canvas,
+    _fill(
+        canvas,
         Rect.fromLTWH(left - w * 0.025, bottom + h * 0.015,
             right - left + w * 0.05, h * 0.006),
         _darken(frame, 0.15));
@@ -230,7 +263,8 @@ class RoomPainter extends CustomPainter {
     final height = h * 0.22;
     final frame = _lit(const Color(0xFF9A7B5E));
 
-    _fill(canvas,
+    _fill(
+        canvas,
         Rect.fromLTWH(left - w * 0.008, top - h * 0.012,
             width + w * 0.016, height + h * 0.024),
         frame);
@@ -255,38 +289,54 @@ class RoomPainter extends CustomPainter {
   }
 
   void _drawLiving(Canvas canvas, double w, double h, double floorY) {
-    // Rug
-    _roundRect(canvas, Rect.fromLTWH(w * 0.05, floorY + h * 0.06,
-        w * 0.67, h * 0.20), _lit(const Color(0xFFE7DDD0)), w * 0.02);
+    _roundRect(
+        canvas,
+        Rect.fromLTWH(w * 0.05, floorY + h * 0.06, w * 0.67, h * 0.20),
+        _lit(const Color(0xFFE7DDD0)),
+        w * 0.02);
 
-    // Sofa shadow
-    _roundRect(canvas, Rect.fromLTWH(w * 0.09, h * 0.83,
-        w * 0.52, h * 0.035), _shadow, w * 0.01);
+    _roundRect(
+        canvas,
+        Rect.fromLTWH(w * 0.09, h * 0.83, w * 0.52, h * 0.035),
+        _shadow,
+        w * 0.01);
 
-    // Sofa body
     final sofa = _lit(room.furnitureColor);
-    _roundRect(canvas, Rect.fromLTWH(w * 0.08, h * 0.62,
-        w * 0.54, h * 0.21), _darken(sofa, 0.06), w * 0.025);
-    // Backrest
-    _roundRect(canvas, Rect.fromLTWH(w * 0.10, h * 0.55,
-        w * 0.50, h * 0.13), sofa, w * 0.03);
-    // Seat cushions
-    _roundRect(canvas, Rect.fromLTWH(w * 0.11, h * 0.68,
-        w * 0.23, h * 0.10), _lighten(sofa, 0.06), w * 0.015);
-    _roundRect(canvas, Rect.fromLTWH(w * 0.35, h * 0.68,
-        w * 0.23, h * 0.10), _lighten(sofa, 0.06), w * 0.015);
-    // Accent cushions
-    _roundRect(canvas, Rect.fromLTWH(w * 0.13, h * 0.59,
-        w * 0.09, h * 0.10), room.accentColor, w * 0.012);
-    _roundRect(canvas, Rect.fromLTWH(w * 0.44, h * 0.59,
-        w * 0.09, h * 0.10), _darken(room.accentColor, 0.18), w * 0.012);
-    // Feet
+    _roundRect(
+        canvas,
+        Rect.fromLTWH(w * 0.08, h * 0.62, w * 0.54, h * 0.21),
+        _darken(sofa, 0.06),
+        w * 0.025);
+    _roundRect(
+        canvas,
+        Rect.fromLTWH(w * 0.10, h * 0.55, w * 0.50, h * 0.13),
+        sofa,
+        w * 0.03);
+    _roundRect(
+        canvas,
+        Rect.fromLTWH(w * 0.11, h * 0.68, w * 0.23, h * 0.10),
+        _lighten(sofa, 0.06),
+        w * 0.015);
+    _roundRect(
+        canvas,
+        Rect.fromLTWH(w * 0.35, h * 0.68, w * 0.23, h * 0.10),
+        _lighten(sofa, 0.06),
+        w * 0.015);
+    _roundRect(
+        canvas,
+        Rect.fromLTWH(w * 0.13, h * 0.59, w * 0.09, h * 0.10),
+        room.accentColor,
+        w * 0.012);
+    _roundRect(
+        canvas,
+        Rect.fromLTWH(w * 0.44, h * 0.59, w * 0.09, h * 0.10),
+        _darken(room.accentColor, 0.18),
+        w * 0.012);
     _fill(canvas, Rect.fromLTWH(w * 0.12, h * 0.825, w * 0.02, h * 0.025),
         _lit(const Color(0xFF6E5642)));
     _fill(canvas, Rect.fromLTWH(w * 0.56, h * 0.825, w * 0.02, h * 0.025),
         _lit(const Color(0xFF6E5642)));
 
-    // Floor lamp
     _fill(canvas, Rect.fromLTWH(w * 0.64, h * 0.55, w * 0.008, h * 0.30),
         _lit(_ink));
     canvas.drawPath(
@@ -301,28 +351,40 @@ class RoomPainter extends CustomPainter {
   }
 
   void _drawBedroom(Canvas canvas, double w, double h, double floorY) {
-    // Rug
-    _roundRect(canvas, Rect.fromLTWH(w * 0.04, floorY + h * 0.08,
-        w * 0.78, h * 0.18), _lit(const Color(0xFFE5DCD0)), w * 0.02);
+    _roundRect(
+        canvas,
+        Rect.fromLTWH(w * 0.04, floorY + h * 0.08, w * 0.78, h * 0.18),
+        _lit(const Color(0xFFE5DCD0)),
+        w * 0.02);
 
-    // Headboard
-    _roundRect(canvas, Rect.fromLTWH(w * 0.11, h * 0.48,
-        w * 0.50, h * 0.20), _lit(const Color(0xFF9A7B63)), w * 0.025);
+    _roundRect(
+        canvas,
+        Rect.fromLTWH(w * 0.11, h * 0.48, w * 0.50, h * 0.20),
+        _lit(const Color(0xFF9A7B63)),
+        w * 0.025);
 
-    // Bed base & duvet
-    _roundRect(canvas, Rect.fromLTWH(w * 0.10, h * 0.63,
-        w * 0.53, h * 0.22), _darken(_lit(room.furnitureColor), 0.07), w * 0.015);
-    _roundRect(canvas, Rect.fromLTWH(w * 0.11, h * 0.65,
-        w * 0.51, h * 0.17), _lit(room.furnitureColor), w * 0.015);
-    // Throw
+    _roundRect(
+        canvas,
+        Rect.fromLTWH(w * 0.10, h * 0.63, w * 0.53, h * 0.22),
+        _darken(_lit(room.furnitureColor), 0.07),
+        w * 0.015);
+    _roundRect(
+        canvas,
+        Rect.fromLTWH(w * 0.11, h * 0.65, w * 0.51, h * 0.17),
+        _lit(room.furnitureColor),
+        w * 0.015);
     _fill(canvas, Rect.fromLTWH(w * 0.11, h * 0.76, w * 0.51, h * 0.055),
         room.accentColor);
-    // Pillows
-    _roundRect(canvas, Rect.fromLTWH(w * 0.14, h * 0.55,
-        w * 0.20, h * 0.09), _lit(_cream), w * 0.018);
-    _roundRect(canvas, Rect.fromLTWH(w * 0.37, h * 0.55,
-        w * 0.20, h * 0.09), _lit(_cream), w * 0.018);
-    // Nightstand + lamp
+    _roundRect(
+        canvas,
+        Rect.fromLTWH(w * 0.14, h * 0.55, w * 0.20, h * 0.09),
+        _lit(_cream),
+        w * 0.018);
+    _roundRect(
+        canvas,
+        Rect.fromLTWH(w * 0.37, h * 0.55, w * 0.20, h * 0.09),
+        _lit(_cream),
+        w * 0.018);
     _fill(canvas, Rect.fromLTWH(w * 0.66, h * 0.68, w * 0.13, h * 0.14),
         _lit(const Color(0xFF8C6D54)));
     _fill(canvas, Rect.fromLTWH(w * 0.70, h * 0.58, w * 0.05, h * 0.10),
@@ -330,15 +392,15 @@ class RoomPainter extends CustomPainter {
   }
 
   void _drawKitchen(Canvas canvas, double w, double h, double floorY) {
-    // Upper shelf
     _fill(canvas, Rect.fromLTWH(w * 0.08, h * 0.30, w * 0.44, h * 0.018),
         _lit(const Color(0xFF8C6D54)));
     for (var i = 0; i < 4; i++) {
-      _fill(canvas,
-          Rect.fromLTWH(w * (0.12 + i * 0.09), h * 0.23, w * 0.045, h * 0.07),
+      _fill(
+          canvas,
+          Rect.fromLTWH(
+              w * (0.12 + i * 0.09), h * 0.23, w * 0.045, h * 0.07),
           _lit(i.isEven ? room.accentColor : const Color(0xFFE6DAC6)));
     }
-    // Countertop & cabinets
     _fill(canvas, Rect.fromLTWH(w * 0.04, h * 0.60, w * 0.62, h * 0.025),
         _lit(const Color(0xFFEFEAE1)));
     _fill(canvas, Rect.fromLTWH(w * 0.05, h * 0.625, w * 0.60, h * 0.21),
@@ -350,7 +412,6 @@ class RoomPainter extends CustomPainter {
       _fill(canvas, Rect.fromLTWH(x + w * 0.14, h * 0.70, w * 0.012, h * 0.025),
           _lit(const Color(0xFF8C6D54)));
     }
-    // Pendant lamp
     _fill(canvas, Rect.fromLTWH(w * 0.37, h * 0.10, w * 0.005, h * 0.15),
         _lit(_ink));
     canvas.drawPath(
@@ -365,41 +426,43 @@ class RoomPainter extends CustomPainter {
   }
 
   void _drawOffice(Canvas canvas, double w, double h, double floorY) {
-    // Wall shelf
     _fill(canvas, Rect.fromLTWH(w * 0.10, h * 0.30, w * 0.34, h * 0.016),
         _lit(room.furnitureColor));
     for (var i = 0; i < 5; i++) {
-      _fill(canvas,
-          Rect.fromLTWH(w * (0.12 + i * 0.055), h * 0.23,
-              w * 0.04, h * 0.07),
+      _fill(
+          canvas,
+          Rect.fromLTWH(
+              w * (0.12 + i * 0.055), h * 0.23, w * 0.04, h * 0.07),
           _lit(i % 2 == 0 ? room.accentColor : const Color(0xFF8AA79A)));
     }
-    // Desk top & legs
     _fill(canvas, Rect.fromLTWH(w * 0.08, h * 0.63, w * 0.56, h * 0.025),
         _lit(room.furnitureColor));
     _fill(canvas, Rect.fromLTWH(w * 0.10, h * 0.655, w * 0.025, h * 0.18),
         _lit(room.furnitureColor));
     _fill(canvas, Rect.fromLTWH(w * 0.59, h * 0.655, w * 0.025, h * 0.18),
         _lit(room.furnitureColor));
-    // Monitor
-    _roundRect(canvas, Rect.fromLTWH(w * 0.26, h * 0.45,
-        w * 0.22, h * 0.16), _lit(_ink), w * 0.01);
+    _roundRect(
+        canvas,
+        Rect.fromLTWH(w * 0.26, h * 0.45, w * 0.22, h * 0.16),
+        _lit(_ink),
+        w * 0.01);
     _fill(canvas, Rect.fromLTWH(w * 0.27, h * 0.46, w * 0.20, h * 0.13),
         _lit(const Color(0xFFDCE7E6)));
     _fill(canvas, Rect.fromLTWH(w * 0.355, h * 0.61, w * 0.03, h * 0.02),
         _lit(_ink));
-    // Chair
-    _roundRect(canvas, Rect.fromLTWH(w * 0.32, h * 0.70,
-        w * 0.14, h * 0.14), room.accentColor, w * 0.02);
+    _roundRect(
+        canvas,
+        Rect.fromLTWH(w * 0.32, h * 0.70, w * 0.14, h * 0.14),
+        room.accentColor,
+        w * 0.02);
   }
 
   void _drawKids(Canvas canvas, double w, double h, double floorY) {
-    // Bunting across the wall
     final string = Paint()
       ..color = _lit(const Color(0xFF8C6D54))
       ..strokeWidth = math.max(1.0, w * 0.0025);
-    canvas.drawLine(Offset(w * 0.05, h * 0.20), Offset(w * 0.60, h * 0.27),
-        string);
+    canvas.drawLine(
+        Offset(w * 0.05, h * 0.20), Offset(w * 0.60, h * 0.27), string);
     final flagColors = [
       room.accentColor,
       const Color(0xFFE4C4B7),
@@ -418,14 +481,18 @@ class RoomPainter extends CustomPainter {
         Paint()..color = _lit(flagColors[i % flagColors.length]),
       );
     }
-    // Low bed
-    _roundRect(canvas, Rect.fromLTWH(w * 0.09, h * 0.64,
-        w * 0.48, h * 0.18), _lit(room.furnitureColor), w * 0.02);
-    _roundRect(canvas, Rect.fromLTWH(w * 0.11, h * 0.60,
-        w * 0.16, h * 0.08), room.accentColor, w * 0.015);
+    _roundRect(
+        canvas,
+        Rect.fromLTWH(w * 0.09, h * 0.64, w * 0.48, h * 0.18),
+        _lit(room.furnitureColor),
+        w * 0.02);
+    _roundRect(
+        canvas,
+        Rect.fromLTWH(w * 0.11, h * 0.60, w * 0.16, h * 0.08),
+        room.accentColor,
+        w * 0.015);
     _fill(canvas, Rect.fromLTWH(w * 0.11, h * 0.74, w * 0.44, h * 0.06),
         const Color(0xFFB9C7B5));
-    // Toy blocks
     _fill(canvas, Rect.fromLTWH(w * 0.64, h * 0.76, w * 0.055, h * 0.07),
         room.accentColor);
     _fill(canvas, Rect.fromLTWH(w * 0.71, h * 0.78, w * 0.055, h * 0.05),
@@ -433,24 +500,32 @@ class RoomPainter extends CustomPainter {
   }
 
   void _drawHallway(Canvas canvas, double w, double h, double floorY) {
-    // Runner rug
-    _roundRect(canvas, Rect.fromLTWH(w * 0.34, floorY + h * 0.03,
-        w * 0.32, h * 0.28), _lit(const Color(0xFFE4C4B7)), w * 0.015);
-    // Mirror
-    _roundRect(canvas, Rect.fromLTWH(w * 0.13, h * 0.23,
-        w * 0.24, h * 0.27), _lit(const Color(0xFF8C6D54)), w * 0.12);
-    _roundRect(canvas, Rect.fromLTWH(w * 0.15, h * 0.25,
-        w * 0.20, h * 0.23), _lit(const Color(0xFFDCE7E6)), w * 0.10);
-    // Console table
+    _roundRect(
+        canvas,
+        Rect.fromLTWH(w * 0.34, floorY + h * 0.03, w * 0.32, h * 0.28),
+        _lit(const Color(0xFFE4C4B7)),
+        w * 0.015);
+    _roundRect(
+        canvas,
+        Rect.fromLTWH(w * 0.13, h * 0.23, w * 0.24, h * 0.27),
+        _lit(const Color(0xFF8C6D54)),
+        w * 0.12);
+    _roundRect(
+        canvas,
+        Rect.fromLTWH(w * 0.15, h * 0.25, w * 0.20, h * 0.23),
+        _lit(const Color(0xFFDCE7E6)),
+        w * 0.10);
     _fill(canvas, Rect.fromLTWH(w * 0.10, h * 0.63, w * 0.42, h * 0.022),
         _lit(room.furnitureColor));
     _fill(canvas, Rect.fromLTWH(w * 0.13, h * 0.652, w * 0.02, h * 0.16),
         _lit(room.furnitureColor));
     _fill(canvas, Rect.fromLTWH(w * 0.47, h * 0.652, w * 0.02, h * 0.16),
         _lit(room.furnitureColor));
-    // Vase
-    _roundRect(canvas, Rect.fromLTWH(w * 0.27, h * 0.56,
-        w * 0.055, h * 0.07), room.accentColor, w * 0.012);
+    _roundRect(
+        canvas,
+        Rect.fromLTWH(w * 0.27, h * 0.56, w * 0.055, h * 0.07),
+        room.accentColor,
+        w * 0.012);
   }
 
   void _drawLampGlow(Canvas canvas, double w, double h) {
@@ -492,10 +567,11 @@ class RoomPainter extends CustomPainter {
       old.wallColor != wallColor ||
       old.lighting != lighting ||
       old.showTrim != showTrim ||
-      old.compact != compact;
+      old.compact != compact ||
+      old.animatedColor != animatedColor;
 }
 
-/// Rounded card showing the room preview.
+/// Rounded frame showing the room preview with smooth colour transitions.
 class RoomPreview extends StatelessWidget {
   const RoomPreview({
     super.key,
@@ -516,18 +592,33 @@ class RoomPreview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(20),
-      child: SizedBox(
-        width: double.infinity,
-        height: height,
-        child: CustomPaint(
-          painter: RoomPainter(
-            room: room,
-            wallColor: color,
-            lighting: lighting,
-            showTrim: showTrim,
-            compact: compact,
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(AppRadii.hero),
+        border: Border.all(color: AppColors.goldBorder, width: 1.2),
+        boxShadow: AppShadows.hero,
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(AppRadii.hero - 1),
+        child: SizedBox(
+          width: double.infinity,
+          height: height,
+          child: TweenAnimationBuilder<Color?>(
+            tween: ColorTween(end: color.color),
+            duration: const Duration(milliseconds: 280),
+            curve: Curves.easeOutCubic,
+            builder: (context, animatedColor, _) {
+              return CustomPaint(
+                painter: RoomPainter(
+                  room: room,
+                  wallColor: color,
+                  lighting: lighting,
+                  showTrim: showTrim,
+                  compact: compact,
+                  animatedColor: animatedColor,
+                ),
+              );
+            },
           ),
         ),
       ),

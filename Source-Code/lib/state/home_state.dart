@@ -12,12 +12,16 @@ class HomeState extends ChangeNotifier {
   static const _keyRooms = 'paint_picker.rooms';
   static const _keyCustom = 'paint_picker.custom';
   static const _keySettings = 'paint_picker.settings';
+  static const _keyAuth = 'paint_picker.auth';
 
   PaintColor _selectedColor = kPaintCatalog.first;
   RoomKind _room = kRooms.first;
   Lighting _lighting = Lighting.day;
   bool _showTrim = true;
   bool _compare = false;
+  bool _isSignedIn = false;
+  bool _isGuest = false;
+  String? _userEmail;
 
   List<String> _favourites = [];
   final Map<String, PaintColor> _roomColors = {};
@@ -28,6 +32,9 @@ class HomeState extends ChangeNotifier {
   Lighting get lighting => _lighting;
   bool get showTrim => _showTrim;
   bool get compare => _compare;
+  bool get isSignedIn => _isSignedIn;
+  bool get isGuest => _isGuest;
+  String? get userEmail => _userEmail;
   List<String> get favourites => List.unmodifiable(_favourites);
   Map<String, PaintColor> get roomColors => Map.unmodifiable(_roomColors);
   List<PaintColor> get customColors => List.unmodifiable(_customColors);
@@ -85,7 +92,15 @@ class HomeState extends ChangeNotifier {
         final map = Map<String, dynamic>.from(
           jsonDecode(settings) as Map,
         );
-        final saved = _tryDecodeColor(map['selected'] as String?);
+        final rawSelected = map['selected'];
+        PaintColor? saved;
+        if (rawSelected is Map<String, dynamic>) {
+          saved = PaintColor.fromJson(rawSelected);
+        } else if (rawSelected is Map) {
+          saved = PaintColor.fromJson(Map<String, dynamic>.from(rawSelected));
+        } else if (rawSelected is String) {
+          saved = _tryDecodeColor(rawSelected);
+        }
         if (saved != null) _selectedColor = saved;
         final roomId = map['room'] as String?;
         final match = kRooms.where((r) => r.id == roomId);
@@ -97,7 +112,45 @@ class HomeState extends ChangeNotifier {
       }
     }
 
+    final authJson = prefs.getString(_keyAuth);
+    if (authJson != null && authJson.isNotEmpty) {
+      try {
+        final authMap = Map<String, dynamic>.from(
+          jsonDecode(authJson) as Map,
+        );
+        _isSignedIn = authMap['signedIn'] as bool? ?? false;
+        _isGuest = authMap['guest'] as bool? ?? false;
+        _userEmail = authMap['email'] as String?;
+      } catch (_) {
+        // Ignore malformed auth session.
+      }
+    }
+
     notifyListeners();
+  }
+
+  void signIn(String email) {
+    _isSignedIn = true;
+    _isGuest = false;
+    _userEmail = email.trim();
+    notifyListeners();
+    _persist();
+  }
+
+  void continueAsGuest() {
+    _isSignedIn = true;
+    _isGuest = true;
+    _userEmail = null;
+    notifyListeners();
+    _persist();
+  }
+
+  void signOut() {
+    _isSignedIn = false;
+    _isGuest = false;
+    _userEmail = null;
+    notifyListeners();
+    _persist();
   }
 
   void selectColor(PaintColor color) {
@@ -108,6 +161,10 @@ class HomeState extends ChangeNotifier {
 
   void selectRoom(RoomKind room) {
     _room = room;
+    final saved = _roomColors[room.id];
+    if (saved == null || saved.hex == _selectedColor.hex) {
+      _compare = false;
+    }
     notifyListeners();
     _persist();
   }
@@ -155,23 +212,31 @@ class HomeState extends ChangeNotifier {
     _persist();
   }
 
-  /// Creates (or reuses) a custom colour from a hex string and selects it.
+  /// Creates (or updates) a custom colour from a hex string and selects it.
   PaintColor addCustomColor({
     required String name,
     required String hex,
     String finish = 'Matte',
   }) {
     final normalized = PaintColor.toHex(PaintColor.colorFromHex(hex));
-    final existing = _customColors.where((c) => c.hex == normalized);
-    if (existing.isNotEmpty) {
-      selectColor(existing.first);
-      return existing.first;
+    final cleanName = name.trim().isEmpty ? 'My Colour' : name.trim();
+    final existingIndex = _customColors.indexWhere((c) => c.hex == normalized);
+    if (existingIndex != -1) {
+      final updated = _customColors[existingIndex].copyWith(
+        name: cleanName,
+        finish: finish,
+      );
+      _customColors[existingIndex] = updated;
+      _selectedColor = updated;
+      notifyListeners();
+      _persist();
+      return updated;
     }
 
     final luminance = PaintColor.colorFromHex(normalized).computeLuminance();
     final color = PaintColor(
       id: 'custom-${DateTime.now().microsecondsSinceEpoch}',
-      name: name.trim().isEmpty ? 'My Colour' : name.trim(),
+      name: cleanName,
       family: 'Custom',
       hex: normalized,
       finish: finish,
@@ -224,6 +289,14 @@ class HomeState extends ChangeNotifier {
           'room': _room.id,
           'lighting': _lighting.name,
           'showTrim': _showTrim,
+        }),
+      );
+      await prefs.setString(
+        _keyAuth,
+        jsonEncode({
+          'signedIn': _isSignedIn,
+          'guest': _isGuest,
+          'email': _userEmail,
         }),
       );
     } catch (_) {
