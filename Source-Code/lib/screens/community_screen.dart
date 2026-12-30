@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/paint_catalog.dart';
 import '../models/paint_color.dart';
 import '../services/asset_repository.dart';
+import '../services/members_repository.dart';
 import '../services/needs_repository.dart';
 import '../state/home_state.dart';
 import '../theme/app_theme.dart';
@@ -11,6 +12,7 @@ import '../widgets/atelier_components.dart';
 import '../widgets/color_swatch.dart';
 import '../widgets/room_preview.dart';
 import 'community_map_screen.dart';
+import 'community_members_screen.dart';
 import 'community_needs_screen.dart';
 
 class _CommunityShowcase {
@@ -92,12 +94,14 @@ class CommunityScreen extends StatefulWidget {
     required this.onOpenPreview,
     this.repository,
     this.needsRepository,
+    this.membersRepository,
   });
 
   final HomeState state;
   final VoidCallback onOpenPreview;
   final AssetRepository? repository;
   final NeedsRepository? needsRepository;
+  final MembersRepository? membersRepository;
 
   @override
   State<CommunityScreen> createState() => _CommunityScreenState();
@@ -160,6 +164,17 @@ class _CommunityScreenState extends State<CommunityScreen> {
     );
   }
 
+  void _openCommunityMembers() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => CommunityMembersScreen(
+          state: widget.state,
+          repository: widget.membersRepository ?? MembersRepository(),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -175,17 +190,33 @@ class _CommunityScreenState extends State<CommunityScreen> {
         title: const Text('Community'),
         actions: [
           IconButton.filledTonal(
+            key: const Key('community-members-icon'),
+            tooltip: 'Community members',
+            onPressed: _openCommunityMembers,
+            style: IconButton.styleFrom(
+              backgroundColor: AppColors.ivoryCard,
+              foregroundColor: AppColors.forestDeep,
+              padding: EdgeInsets.zero,
+              minimumSize: const Size(38, 38),
+              side: const BorderSide(color: AppColors.hairline),
+            ),
+            icon: const Icon(Icons.groups_outlined, size: 19),
+          ),
+          const SizedBox(width: 6),
+          IconButton.filledTonal(
             key: const Key('community-needs-icon'),
             tooltip: 'Community needs',
             onPressed: _openCommunityNeeds,
             style: IconButton.styleFrom(
               backgroundColor: AppColors.ivoryCard,
               foregroundColor: AppColors.forestDeep,
+              padding: EdgeInsets.zero,
+              minimumSize: const Size(38, 38),
               side: const BorderSide(color: AppColors.hairline),
             ),
-            icon: const Icon(Icons.volunteer_activism_outlined, size: 20),
+            icon: const Icon(Icons.volunteer_activism_outlined, size: 19),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: 6),
           Padding(
             padding: const EdgeInsets.only(right: 12),
             child: IconButton.filledTonal(
@@ -195,9 +226,11 @@ class _CommunityScreenState extends State<CommunityScreen> {
               style: IconButton.styleFrom(
                 backgroundColor: AppColors.sageTint,
                 foregroundColor: AppColors.forestDeep,
+                padding: EdgeInsets.zero,
+                minimumSize: const Size(38, 38),
                 side: const BorderSide(color: AppColors.goldBorder),
               ),
-              icon: const Icon(Icons.map_outlined),
+              icon: const Icon(Icons.map_outlined, size: 19),
             ),
           ),
         ],
@@ -258,62 +291,72 @@ class _CommunityScreenState extends State<CommunityScreen> {
                   ],
                 ),
                 const SizedBox(height: 12),
-                Row(
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
                   children: [
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        key: const Key('community-open-map'),
-                        onPressed: _openCommunityMap,
-                        style: OutlinedButton.styleFrom(
-                          backgroundColor: Colors.white.withValues(alpha: 0.10),
-                          foregroundColor: AppColors.ivoryCard,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 10,
-                          ),
-                          side: BorderSide(
-                            color: AppColors.goldBright.withValues(alpha: 0.55),
-                          ),
+                    OutlinedButton.icon(
+                      key: const Key('community-open-map'),
+                      onPressed: _openCommunityMap,
+                      style: OutlinedButton.styleFrom(
+                        backgroundColor: Colors.white.withValues(alpha: 0.10),
+                        foregroundColor: AppColors.ivoryCard,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
                         ),
-                        icon: const Icon(
-                          Icons.map_outlined,
-                          size: 17,
-                          color: AppColors.goldBright,
-                        ),
-                        label: const Text(
-                          'Asset Map',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                        side: BorderSide(
+                          color: AppColors.goldBright.withValues(alpha: 0.55),
                         ),
                       ),
+                      icon: const Icon(
+                        Icons.map_outlined,
+                        size: 17,
+                        color: AppColors.goldBright,
+                      ),
+                      label: const Text('Asset Map'),
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        key: const Key('community-open-needs'),
-                        onPressed: _openCommunityNeeds,
-                        style: OutlinedButton.styleFrom(
-                          backgroundColor: Colors.white.withValues(alpha: 0.10),
-                          foregroundColor: AppColors.ivoryCard,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 10,
-                          ),
-                          side: BorderSide(
-                            color: AppColors.goldBright.withValues(alpha: 0.55),
-                          ),
+                    OutlinedButton.icon(
+                      key: const Key('community-open-needs'),
+                      onPressed: _openCommunityNeeds,
+                      style: OutlinedButton.styleFrom(
+                        backgroundColor: Colors.white.withValues(alpha: 0.10),
+                        foregroundColor: AppColors.ivoryCard,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
                         ),
-                        icon: const Icon(
-                          Icons.volunteer_activism_outlined,
-                          size: 17,
-                          color: AppColors.goldBright,
-                        ),
-                        label: const Text(
-                          'Needs',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                        side: BorderSide(
+                          color: AppColors.goldBright.withValues(alpha: 0.55),
                         ),
                       ),
+                      icon: const Icon(
+                        Icons.volunteer_activism_outlined,
+                        size: 17,
+                        color: AppColors.goldBright,
+                      ),
+                      label: const Text('Needs'),
+                    ),
+                    OutlinedButton.icon(
+                      key: const Key('community-open-members'),
+                      onPressed: _openCommunityMembers,
+                      style: OutlinedButton.styleFrom(
+                        backgroundColor: Colors.white.withValues(alpha: 0.10),
+                        foregroundColor: AppColors.ivoryCard,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
+                        side: BorderSide(
+                          color: AppColors.goldBright.withValues(alpha: 0.55),
+                        ),
+                      ),
+                      icon: const Icon(
+                        Icons.groups_outlined,
+                        size: 17,
+                        color: AppColors.goldBright,
+                      ),
+                      label: const Text('Members'),
                     ),
                   ],
                 ),

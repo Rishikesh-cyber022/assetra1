@@ -6,11 +6,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:paint_picker/data/paint_catalog.dart';
 import 'package:paint_picker/main.dart';
 import 'package:paint_picker/models/asset_item.dart';
+import 'package:paint_picker/models/community_member.dart';
 import 'package:paint_picker/models/community_need.dart';
 import 'package:paint_picker/models/paint_color.dart';
 import 'package:paint_picker/screens/asset_form_screen.dart';
 import 'package:paint_picker/services/asset_repository.dart';
 import 'package:paint_picker/services/auth_service.dart';
+import 'package:paint_picker/services/members_repository.dart';
 import 'package:paint_picker/services/needs_repository.dart';
 import 'package:paint_picker/state/home_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -116,6 +118,30 @@ class _FakeNeedsBackend implements NeedsBackend {
     if (idx != -1) {
       needs[idx] = needs[idx].copyWith(status: status);
     }
+  }
+}
+
+class _FakeMembersBackend implements MembersBackend {
+  _FakeMembersBackend([List<CommunityMember>? initial])
+      : members = List<CommunityMember>.from(initial ?? const []);
+
+  final List<CommunityMember> members;
+  CommunityMember? lastSavedMember;
+
+  @override
+  bool get isFirestoreConnected => true;
+
+  @override
+  Stream<List<CommunityMember>> watchMembers() =>
+      Stream<List<CommunityMember>>.value(
+        List<CommunityMember>.unmodifiable(members),
+      );
+
+  @override
+  Future<void> saveMember(CommunityMember member) async {
+    lastSavedMember = member;
+    members.removeWhere((item) => item.id == member.id);
+    members.insert(0, member);
   }
 }
 
@@ -1289,5 +1315,200 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Sage Paint Pots for Community Library'), findsOneWidget);
     expect(find.text('Evening Lighting Shade Match'), findsNothing);
+  });
+
+  testWidgets(
+      'Community members screen shows profiles, volunteer info, filters and contact options',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    configurePhoneViewport(tester);
+
+    final authBackend = _FakeAuthBackend();
+    final authService = AuthService(backend: authBackend);
+    await authService.signInWithEmail(
+      email: 'member@assetra.app',
+      password: 'password123',
+    );
+    final assetRepo = AssetRepository(backend: _FakeAssetBackend(const []));
+    final membersBackend = _FakeMembersBackend([
+      const CommunityMember(
+        id: 'member-1',
+        name: 'Ananya Rao',
+        role: 'Colour & Material Lead',
+        location: 'Indiranagar · Bengaluru',
+        bio: 'Leads neighbourhood library paint drives and mineral finish clinics.',
+        volunteerHours: 84,
+        projectsSupported: 14,
+        availability: VolunteerAvailability.active,
+        skills: ['Daylight Matching', 'Limewash Prep'],
+        phone: '+91 98450 21490',
+        email: 'ananya@assetra.app',
+        preferredContact: 'Phone / WhatsApp',
+        isVerifiedVolunteer: true,
+        joinedYear: 2024,
+      ),
+      const CommunityMember(
+        id: 'member-2',
+        name: 'Vikram Menon',
+        role: 'Lighting & Finish Advisor',
+        location: 'Koregaon Park · Pune',
+        bio: 'Pairs warm tungsten lighting with calming sage and ivory interiors.',
+        volunteerHours: 56,
+        projectsSupported: 9,
+        availability: VolunteerAvailability.weekends,
+        skills: ['Tungsten Pairing', 'Trim Finishes'],
+        phone: '+91 98220 44180',
+        email: 'vikram@assetra.app',
+        preferredContact: 'Email',
+        isVerifiedVolunteer: true,
+        joinedYear: 2025,
+      ),
+    ]);
+    final membersRepo = MembersRepository(backend: membersBackend);
+
+    await tester.pumpWidget(
+      PaintPickerApp(
+        state: HomeState(),
+        authService: authService,
+        assetRepository: assetRepo,
+        membersRepository: membersRepo,
+        skipIntro: true,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Open Community tab and navigate to Community Members
+    await tester.tap(find.text('Community'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('community-open-members')));
+    await tester.tap(find.byKey(const Key('community-open-members')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('community-members-screen')), findsOneWidget);
+    expect(find.text('Ananya Rao'), findsOneWidget);
+    expect(find.text('84 hrs volunteered'), findsOneWidget);
+
+    final membersScrollable = find
+        .descendant(
+          of: find.byKey(const Key('members-scroll')),
+          matching: find.byType(Scrollable),
+        )
+        .first;
+
+    // Filter by Weekends Only availability to surface Vikram Menon
+    await tester.tap(find.byKey(const Key('members-filter-weekends-only')));
+    await tester.pumpAndSettle();
+    expect(find.text('Vikram Menon'), findsOneWidget);
+    expect(find.text('Ananya Rao'), findsNothing);
+
+    // Reset filter and search by volunteer skill
+    await tester.tap(find.byKey(const Key('members-filter-all')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('members-search')), 'Limewash');
+    await tester.pumpAndSettle();
+    expect(find.text('Ananya Rao'), findsOneWidget);
+    expect(find.text('Vikram Menon'), findsNothing);
+
+    await tester.enterText(find.byKey(const Key('members-search')), '');
+    await tester.pumpAndSettle();
+
+    // Join directory as a volunteer
+    await tester.tap(find.byKey(const Key('members-join-fab')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('join-member-sheet')), findsOneWidget);
+
+    await tester.enterText(
+      find.byKey(const Key('member-name-input')),
+      'Riya Deshmukh',
+    );
+    await tester.enterText(
+      find.byKey(const Key('member-role-input')),
+      'Eco Finish Advisor',
+    );
+    await tester.enterText(
+      find.byKey(const Key('member-location-input')),
+      'Jayanagar · Bengaluru',
+    );
+    await tester.enterText(
+      find.byKey(const Key('member-phone-input')),
+      '+91 98450 11223',
+    );
+    await tester.enterText(
+      find.byKey(const Key('member-email-input')),
+      'riya@assetra.app',
+    );
+    await tester.enterText(
+      find.byKey(const Key('member-skills-input')),
+      'Mural Grid, Wall Prep',
+    );
+    await tester.enterText(
+      find.byKey(const Key('member-bio-input')),
+      'Weekend volunteer supporting school classroom murals.',
+    );
+
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('member-submit-button')),
+      180,
+      scrollable: find
+          .descendant(
+            of: find.byKey(const Key('join-member-sheet')),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('member-submit-button')));
+    await tester.pumpAndSettle();
+
+    expect(membersBackend.lastSavedMember?.name, 'Riya Deshmukh');
+    await tester.scrollUntilVisible(
+      find.text('Riya Deshmukh'),
+      180,
+      scrollable: membersScrollable,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Riya Deshmukh'), findsOneWidget);
+
+    // Scroll back up to Ananya Rao and open profile + contact options
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('member-profile-btn-member-1')),
+      -180,
+      scrollable: membersScrollable,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('member-profile-btn-member-1')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('member-detail-sheet')), findsOneWidget);
+    expect(find.text('84 volunteer hours'), findsOneWidget);
+    expect(find.text('14 projects completed'), findsOneWidget);
+
+    await tester.ensureVisible(
+      find.byKey(const Key('detail-contact-btn-member-1')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('detail-contact-btn-member-1')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('member-contact-sheet')), findsOneWidget);
+    expect(find.text('+91 98450 21490'), findsOneWidget);
+    expect(find.text('ananya@assetra.app'), findsOneWidget);
+
+    // Send a quick volunteer note
+    await tester.enterText(
+      find.byKey(const Key('contact-message-input')),
+      'Can we coordinate Saturday brush lending?',
+    );
+    await tester.ensureVisible(find.byKey(const Key('contact-send-button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('contact-send-button')));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text(
+        'Message sent to Ananya Rao: "Can we coordinate Saturday brush lending?"',
+      ),
+      findsOneWidget,
+    );
   });
 }
