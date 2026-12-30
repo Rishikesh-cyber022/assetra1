@@ -348,11 +348,61 @@ class _CommunityMapScreenState extends State<CommunityMapScreen> {
                     ),
                   ),
 
+                  if (items.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    SizedBox(
+                      height: 36,
+                      child: ListView.separated(
+                        key: const Key('map-location-strip'),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.md,
+                        ),
+                        scrollDirection: Axis.horizontal,
+                        itemCount: items.length,
+                        separatorBuilder: (_, _) => const SizedBox(width: 8),
+                        itemBuilder: (context, index) {
+                          final item = items[index];
+                          final isSelected = selectedItem?.id == item.id;
+                          return ChoiceChip(
+                            key: Key('map-chip-${item.id}'),
+                            avatar: ColorDot(
+                              color: PaintColor.colorFromHex(item.hex),
+                              size: 16,
+                            ),
+                            label: Text(
+                              item.location.split('·').last.trim(),
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: isSelected
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
+                                color: isSelected
+                                    ? AppColors.ivoryCard
+                                    : AppColors.forestDeep,
+                              ),
+                            ),
+                            selected: isSelected,
+                            showCheckmark: false,
+                            selectedColor: AppColors.forest,
+                            backgroundColor: AppColors.ivoryCard,
+                            side: BorderSide(
+                              color: isSelected
+                                  ? AppColors.gold
+                                  : AppColors.hairline,
+                            ),
+                            onSelected: (_) =>
+                                setState(() => _selectedId = item.id),
+                          );
+                        },
+                      ),
+                    ),
+                  ],
+
                   // Selected Asset Location Callout Card
                   Padding(
                     padding: const EdgeInsets.fromLTRB(
                       AppSpacing.md,
-                      12,
+                      10,
                       AppSpacing.md,
                       16,
                     ),
@@ -375,13 +425,14 @@ class _CommunityMapScreenState extends State<CommunityMapScreen> {
                               ],
                             ),
                           )
-                        : AnimatedSwitcher(
-                            duration: const Duration(milliseconds: 220),
-                            child: AtelierCard(
-                              key: const Key('map-selected-card'),
-                              padding: const EdgeInsets.all(14),
-                              borderColor: AppColors.goldBorder,
+                        : AtelierCard(
+                            key: const Key('map-selected-card'),
+                            padding: const EdgeInsets.all(14),
+                            borderColor: AppColors.goldBorder,
+                            child: AnimatedSwitcher(
+                              duration: const Duration(milliseconds: 220),
                               child: Column(
+                                key: ValueKey<String>(selectedItem.id),
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
                                   Row(

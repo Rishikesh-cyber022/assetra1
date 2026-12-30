@@ -1070,6 +1070,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('community-map-screen')), findsOneWidget);
+    expect(find.byKey(const Key('map-location-strip')), findsOneWidget);
     // Available filter shows only the 2 available assets by default
     expect(find.text('2 locations'), findsOneWidget);
     expect(find.byKey(const Key('map-marker-map-blore')), findsOneWidget);
@@ -1093,6 +1094,21 @@ void main() {
       ),
       findsOneWidget,
     );
+
+    // Location strip chip selects Indiranagar Sage cleanly
+    await tester.tap(find.byKey(const Key('map-chip-map-blore')));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('map-selected-card')),
+        matching: find.text('Indiranagar Sage'),
+      ),
+      findsOneWidget,
+    );
+
+    // Select Chennai again and open details
+    await tester.tap(find.byKey(const Key('map-marker-map-chennai')));
+    await tester.pumpAndSettle();
 
     // Tapping View Details opens AssetDetailsScreen
     await tester.tap(find.byKey(const Key('map-view-details')));

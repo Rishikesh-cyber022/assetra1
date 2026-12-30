@@ -12,6 +12,7 @@ import '../widgets/color_swatch.dart';
 import '../widgets/room_preview.dart';
 import 'asset_details_screen.dart';
 import 'asset_form_screen.dart';
+import 'community_map_screen.dart';
 
 /// Modern Firebase-connected Asset Listing page with images, search, filters and sorting.
 class AssetListingScreen extends StatefulWidget {
@@ -117,6 +118,18 @@ class _AssetListingScreenState extends State<AssetListingScreen> {
     );
   }
 
+  void _openCommunityMap() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => CommunityMapScreen(
+          state: widget.state,
+          repository: widget.repository,
+          onOpenPreview: widget.onOpenPreview,
+        ),
+      ),
+    );
+  }
+
   void _openAssetDetails(AssetItem item) {
     Navigator.of(context).push(
       PageRouteBuilder<void>(
@@ -181,6 +194,18 @@ class _AssetListingScreenState extends State<AssetListingScreen> {
             titleSpacing: canPop ? 4 : 10,
             title: const Text('Asset Listing'),
             actions: [
+              IconButton.filledTonal(
+                key: const Key('assets-open-map'),
+                tooltip: 'View on map',
+                onPressed: _openCommunityMap,
+                style: IconButton.styleFrom(
+                  backgroundColor: AppColors.ivoryCard,
+                  foregroundColor: AppColors.forestDeep,
+                  side: const BorderSide(color: AppColors.hairline),
+                ),
+                icon: const Icon(Icons.map_outlined, size: 20),
+              ),
+              const SizedBox(width: 6),
               Padding(
                 padding: const EdgeInsets.only(right: 12),
                 child: AtelierPill(
