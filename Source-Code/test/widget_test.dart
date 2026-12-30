@@ -82,6 +82,8 @@ class _FakeAssetBackend implements AssetBackend {
   _FakeAssetBackend(this.items);
 
   final List<AssetItem> items;
+  AssetItem? updatedItem;
+  final List<String> deletedIds = [];
 
   @override
   bool get isFirestoreConnected => true;
@@ -91,6 +93,19 @@ class _FakeAssetBackend implements AssetBackend {
 
   @override
   Future<List<AssetItem>> fetchAssets() async => items;
+
+  @override
+  Future<void> updateAsset(AssetItem item) async {
+    updatedItem = item;
+    final idx = items.indexWhere((e) => e.id == item.id);
+    if (idx != -1) items[idx] = item;
+  }
+
+  @override
+  Future<void> deleteAsset(String id) async {
+    deletedIds.add(id);
+    items.removeWhere((e) => e.id == id);
+  }
 }
 
 void main() {
@@ -751,5 +766,122 @@ void main() {
     expect(find.text('Wall Preview'), findsOneWidget);
     expect(state.selectedColor.name, 'Ivory Silk');
     expect(state.room.id, 'bedroom');
+  });
+
+  testWidgets(
+      'Asset details page shows images, location, availability, owner and supports edit and delete',
+      (tester) async {
+    configurePhoneViewport(tester);
+    final state = HomeState();
+    await state.load();
+    final backend = _FakeAssetBackend([
+      const AssetItem(
+        id: 'asset-emerald',
+        name: 'Emerald Sanctuary',
+        family: 'Bold',
+        hex: '#1F4534',
+        finish: 'Matte',
+        lrv: 11,
+        price: 74,
+        roomId: 'living',
+        description: 'Rich deep botanical paint for living spaces.',
+        location: 'Indiranagar Studio · Bengaluru',
+        availability: 'Available',
+        ownerName: 'Rishikesh Studio',
+        ownerEmail: 'rishi@assetra.app',
+        ownerPhone: '+91 98765 43210',
+        isFeatured: true,
+      ),
+      const AssetItem(
+        id: 'asset-sage',
+        name: 'Morning Sage',
+        family: 'Cool',
+        hex: '#8FA693',
+        finish: 'Eggshell',
+        lrv: 54,
+        price: 52,
+        roomId: 'bedroom',
+        isFeatured: false,
+      ),
+    ]);
+    final repo = AssetRepository(backend: backend);
+
+    await tester.pumpWidget(
+      PaintPickerApp(
+        state: state,
+        assetRepository: repo,
+        skipIntro: true,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('home-view-assets')));
+    await tester.pumpAndSettle();
+
+    // Open Asset Details by tapping the card
+    await tester.tap(find.byKey(const Key('asset-card-asset-emerald')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('asset-details-screen')), findsOneWidget);
+    expect(find.byKey(const Key('asset-details-gallery')), findsOneWidget);
+    expect(find.byKey(const Key('asset-details-name')), findsOneWidget);
+    expect(
+      find.text('Rich deep botanical paint for living spaces.'),
+      findsOneWidget,
+    );
+
+    await tester.drag(
+      find.byKey(const Key('asset-details-scroll')),
+      const Offset(0, -450),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Indiranagar Studio · Bengaluru'), findsOneWidget);
+    expect(find.text('Rishikesh Studio'), findsOneWidget);
+    expect(find.text('rishi@assetra.app'), findsOneWidget);
+    expect(find.text('+91 98765 43210'), findsOneWidget);
+
+    // Edit asset details
+    await tester.tap(find.byKey(const Key('asset-details-edit')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('edit-asset-name')),
+      'Royal Emerald',
+    );
+    await tester.enterText(
+      find.byKey(const Key('edit-asset-location')),
+      'MG Road Showroom · Bengaluru',
+    );
+    await tester.drag(
+      find.byKey(const Key('edit-asset-scroll')),
+      const Offset(0, -500),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('edit-asset-save')));
+    await tester.pumpAndSettle();
+
+    expect(backend.updatedItem?.name, 'Royal Emerald');
+    expect(
+      backend.updatedItem?.location,
+      'MG Road Showroom · Bengaluru',
+    );
+    expect(find.text('MG Road Showroom · Bengaluru'), findsOneWidget);
+
+    // Allow update SnackBar to clear and delete asset with confirmation dialog
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('asset-details-delete')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('asset-details-delete')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('delete-asset-confirm-dialog')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('delete-asset-confirm')));
+    await tester.pumpAndSettle();
+
+    expect(backend.deletedIds, contains('asset-emerald'));
+    expect(find.byKey(const Key('asset-listing-screen')), findsOneWidget);
+    expect(find.text('1 asset'), findsOneWidget);
+    expect(find.text('Morning Sage'), findsOneWidget);
   });
 }

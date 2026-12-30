@@ -10,6 +10,7 @@ import '../widgets/assetra_logo.dart';
 import '../widgets/atelier_components.dart';
 import '../widgets/color_swatch.dart';
 import '../widgets/room_preview.dart';
+import 'asset_details_screen.dart';
 
 /// Modern Firebase-connected Asset Listing page with images, search, filters and sorting.
 class AssetListingScreen extends StatefulWidget {
@@ -104,6 +105,37 @@ class _AssetListingScreenState extends State<AssetListingScreen> {
     widget.onOpenPreview();
   }
 
+  void _openAssetDetails(AssetItem item) {
+    Navigator.of(context).push(
+      PageRouteBuilder<void>(
+        transitionDuration: const Duration(milliseconds: 260),
+        reverseTransitionDuration: const Duration(milliseconds: 220),
+        pageBuilder: (_, _, _) => AssetDetailsScreen(
+          item: item,
+          state: widget.state,
+          repository: widget.repository,
+          onOpenPreview: widget.onOpenPreview,
+        ),
+        transitionsBuilder: (_, animation, _, child) {
+          final curved = CurvedAnimation(
+            parent: animation,
+            curve: Curves.easeOutCubic,
+          );
+          return FadeTransition(
+            opacity: curved,
+            child: SlideTransition(
+              position: Tween<Offset>(
+                begin: const Offset(0.04, 0),
+                end: Offset.zero,
+              ).animate(curved),
+              child: child,
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -117,7 +149,7 @@ class _AssetListingScreenState extends State<AssetListingScreen> {
     ];
 
     return AnimatedBuilder(
-      animation: widget.state,
+      animation: Listenable.merge([widget.state, widget.repository]),
       builder: (context, _) {
         return Scaffold(
           key: const Key('asset-listing-screen'),
@@ -344,6 +376,7 @@ class _AssetListingScreenState extends State<AssetListingScreen> {
                               return _AssetListingCard(
                                 item: item,
                                 favourite: widget.state.isFavourite(item.id),
+                                onTap: () => _openAssetDetails(item),
                                 onFavourite: () =>
                                     widget.state.toggleFavourite(item.id),
                                 onPreview: () => _openAssetPreview(item),
@@ -365,12 +398,14 @@ class _AssetListingCard extends StatelessWidget {
   const _AssetListingCard({
     required this.item,
     required this.favourite,
+    required this.onTap,
     required this.onFavourite,
     required this.onPreview,
   });
 
   final AssetItem item;
   final bool favourite;
+  final VoidCallback onTap;
   final VoidCallback onFavourite;
   final VoidCallback onPreview;
 
@@ -385,9 +420,12 @@ class _AssetListingCard extends StatelessWidget {
     return AtelierCard(
       key: Key('asset-card-${item.id}'),
       padding: EdgeInsets.zero,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppRadii.card),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
           ClipRRect(
             borderRadius: const BorderRadius.vertical(
               top: Radius.circular(AppRadii.card - 1),
@@ -559,6 +597,7 @@ class _AssetListingCard extends StatelessWidget {
             ),
           ),
         ],
+        ),
       ),
     );
   }

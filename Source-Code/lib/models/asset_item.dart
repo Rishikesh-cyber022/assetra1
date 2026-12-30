@@ -27,6 +27,13 @@ class AssetItem {
     required this.price,
     required this.roomId,
     this.imageUrl,
+    this.galleryImages = const [],
+    this.description = '',
+    this.location = 'Assetra Design Studio',
+    this.availability = 'Available',
+    this.ownerName = 'Assetra Studio',
+    this.ownerEmail = 'studio@assetra.app',
+    this.ownerPhone = '+91 98765 00100',
     this.isFeatured = false,
     this.isCustom = false,
   });
@@ -40,8 +47,29 @@ class AssetItem {
   final double price;
   final String roomId;
   final String? imageUrl;
+  final List<String> galleryImages;
+  final String description;
+  final String location;
+  final String availability;
+  final String ownerName;
+  final String ownerEmail;
+  final String ownerPhone;
   final bool isFeatured;
   final bool isCustom;
+
+  String get effectiveDescription {
+    if (description.trim().isNotEmpty) return description.trim();
+    return '$name is an architectural $finish finish in the $family collection '
+        'with $lrv% light reflectance, curated for ${resolveRoom().name} spaces.';
+  }
+
+  List<String> get allImageUrls {
+    final urls = <String>[
+      if (imageUrl != null && imageUrl!.trim().isNotEmpty) imageUrl!.trim(),
+      ...galleryImages.where((u) => u.trim().isNotEmpty),
+    ];
+    return urls.toSet().toList();
+  }
 
   PaintColor toPaintColor() => PaintColor(
         id: id,
@@ -60,11 +88,55 @@ class AssetItem {
     );
   }
 
+  AssetItem copyWith({
+    String? name,
+    String? family,
+    String? hex,
+    String? finish,
+    int? lrv,
+    double? price,
+    String? roomId,
+    String? imageUrl,
+    List<String>? galleryImages,
+    String? description,
+    String? location,
+    String? availability,
+    String? ownerName,
+    String? ownerEmail,
+    String? ownerPhone,
+    bool? isFeatured,
+  }) {
+    return AssetItem(
+      id: id,
+      name: name ?? this.name,
+      family: family ?? this.family,
+      hex: hex ?? this.hex,
+      finish: finish ?? this.finish,
+      lrv: lrv ?? this.lrv,
+      price: price ?? this.price,
+      roomId: roomId ?? this.roomId,
+      imageUrl: imageUrl ?? this.imageUrl,
+      galleryImages: galleryImages ?? this.galleryImages,
+      description: description ?? this.description,
+      location: location ?? this.location,
+      availability: availability ?? this.availability,
+      ownerName: ownerName ?? this.ownerName,
+      ownerEmail: ownerEmail ?? this.ownerEmail,
+      ownerPhone: ownerPhone ?? this.ownerPhone,
+      isFeatured: isFeatured ?? this.isFeatured,
+      isCustom: isCustom,
+    );
+  }
+
   factory AssetItem.fromFirestore(String id, Map<String, dynamic> data) {
     final rawPrice = data['price'];
     final parsedPrice = rawPrice is num ? rawPrice.toDouble() : 48.0;
     final rawLrv = data['lrv'];
     final parsedLrv = rawLrv is num ? rawLrv.round().clamp(1, 99) : 50;
+    final rawGallery = data['galleryImages'];
+    final gallery = rawGallery is List
+        ? rawGallery.whereType<String>().toList()
+        : const <String>[];
 
     return AssetItem(
       id: id,
@@ -84,6 +156,23 @@ class AssetItem {
       price: parsedPrice,
       roomId: (data['roomId'] as String?) ?? 'living',
       imageUrl: data['imageUrl'] as String?,
+      galleryImages: gallery,
+      description: (data['description'] as String?)?.trim() ?? '',
+      location: (data['location'] as String?)?.trim().isNotEmpty == true
+          ? (data['location'] as String).trim()
+          : 'Assetra Design Studio',
+      availability: (data['availability'] as String?)?.trim().isNotEmpty == true
+          ? (data['availability'] as String).trim()
+          : 'Available',
+      ownerName: (data['ownerName'] as String?)?.trim().isNotEmpty == true
+          ? (data['ownerName'] as String).trim()
+          : 'Assetra Studio',
+      ownerEmail: (data['ownerEmail'] as String?)?.trim().isNotEmpty == true
+          ? (data['ownerEmail'] as String).trim()
+          : 'studio@assetra.app',
+      ownerPhone: (data['ownerPhone'] as String?)?.trim().isNotEmpty == true
+          ? (data['ownerPhone'] as String).trim()
+          : '+91 98765 00100',
       isFeatured: data['isFeatured'] as bool? ?? false,
       isCustom: data['isCustom'] as bool? ?? false,
     );
@@ -92,6 +181,9 @@ class AssetItem {
   factory AssetItem.fromPaintColor(
     PaintColor color, {
     required int index,
+    String? ownerName,
+    String? ownerEmail,
+    String? ownerPhone,
   }) {
     final room = kRooms[index % kRooms.length];
     final basePrice = switch (color.finish) {
@@ -101,6 +193,16 @@ class AssetItem {
       _ => 46.0,
     };
     final price = basePrice + ((index % 4) * 4);
+    const locations = [
+      'Indiranagar Studio · Bengaluru',
+      'Koregaon Atelier · Pune',
+      'Banjara Showroom · Hyderabad',
+      'Boat Club Gallery · Chennai',
+      'Panampilly Hub · Kochi',
+      'RS Puram Studio · Coimbatore',
+    ];
+    final availability = index % 5 == 4 ? 'Low Stock' : 'Available';
+
     return AssetItem(
       id: color.id,
       name: color.name,
@@ -110,6 +212,16 @@ class AssetItem {
       lrv: color.lrv,
       price: price,
       roomId: room.id,
+      description:
+          '${color.name} delivers a refined ${color.finish.toLowerCase()} finish '
+          'with ${color.lrv}% light reflectance, crafted for ${room.name} interiors.',
+      location: locations[index % locations.length],
+      availability: availability,
+      ownerName: color.isCustom && ownerName != null ? ownerName : 'Assetra Studio',
+      ownerEmail:
+          color.isCustom && ownerEmail != null ? ownerEmail : 'studio@assetra.app',
+      ownerPhone:
+          color.isCustom && ownerPhone != null ? ownerPhone : '+91 98765 00100',
       isFeatured: index < 6 || color.isCustom,
       isCustom: color.isCustom,
     );
@@ -125,6 +237,13 @@ class AssetItem {
         'price': price,
         'roomId': roomId,
         'imageUrl': imageUrl,
+        'galleryImages': galleryImages,
+        'description': description,
+        'location': location,
+        'availability': availability,
+        'ownerName': ownerName,
+        'ownerEmail': ownerEmail,
+        'ownerPhone': ownerPhone,
         'isFeatured': isFeatured,
         'isCustom': isCustom,
       };
