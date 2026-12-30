@@ -196,6 +196,7 @@ class _PaintPickerAppState extends State<PaintPickerApp> {
               index: _index,
               state: widget.state,
               authService: widget.authService,
+              assetRepository: widget.assetRepository,
               onSelectTab: (index) => setState(() => _index = index),
               onOpenPreview: () => _openPreview(context),
               onOpenAssets: () => _openAssetListing(context),
@@ -223,6 +224,7 @@ class _MainShell extends StatelessWidget {
     required this.index,
     required this.state,
     required this.authService,
+    required this.assetRepository,
     required this.onSelectTab,
     required this.onOpenPreview,
     required this.onOpenAssets,
@@ -234,6 +236,7 @@ class _MainShell extends StatelessWidget {
   final int index;
   final HomeState state;
   final AuthService authService;
+  final AssetRepository assetRepository;
   final ValueChanged<int> onSelectTab;
   final VoidCallback onOpenPreview;
   final VoidCallback onOpenAssets;
@@ -266,6 +269,7 @@ class _MainShell extends StatelessWidget {
           ),
           CommunityScreen(
             state: state,
+            repository: assetRepository,
             onOpenPreview: onOpenPreview,
           ),
           ProfileScreen(

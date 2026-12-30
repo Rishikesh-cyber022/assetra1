@@ -336,6 +336,10 @@ void main() {
     expect(find.byKey(const Key('community-screen')), findsOneWidget);
     expect(find.text('Community Lookbook'), findsOneWidget);
 
+    await tester.ensureVisible(
+      find.byKey(const Key('community-try-botanical-study')),
+    );
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('community-try-botanical-study')));
     await tester.pumpAndSettle();
     expect(find.text('Wall Preview'), findsOneWidget);
@@ -1002,5 +1006,98 @@ void main() {
       backend.createdItem?.galleryImages.first,
       contains('studio_wall.png'),
     );
+  });
+
+  testWidgets(
+      'Community map shows available assets with interactive markers and opens details',
+      (tester) async {
+    configurePhoneViewport(tester);
+    final state = HomeState();
+    await state.load();
+    final backend = _FakeAssetBackend([
+      const AssetItem(
+        id: 'map-blore',
+        name: 'Indiranagar Sage',
+        family: 'Cool',
+        hex: '#8FA693',
+        finish: 'Matte',
+        lrv: 54,
+        price: 56,
+        roomId: 'living',
+        location: 'Indiranagar Studio · Bengaluru',
+        availability: 'Available',
+      ),
+      const AssetItem(
+        id: 'map-chennai',
+        name: 'Coastal Ivory',
+        family: 'Neutrals',
+        hex: '#FAF6EE',
+        finish: 'Eggshell',
+        lrv: 90,
+        price: 48,
+        roomId: 'bedroom',
+        location: 'Boat Club Gallery · Chennai',
+        availability: 'Available',
+      ),
+      const AssetItem(
+        id: 'map-reserved',
+        name: 'Reserved Gold',
+        family: 'Warm',
+        hex: '#C69C43',
+        finish: 'Satin',
+        lrv: 48,
+        price: 68,
+        roomId: 'office',
+        location: 'Koregaon Atelier · Pune',
+        availability: 'Reserved',
+      ),
+    ]);
+    final repo = AssetRepository(backend: backend);
+
+    await tester.pumpWidget(
+      PaintPickerApp(
+        state: state,
+        assetRepository: repo,
+        skipIntro: true,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Go to Community tab and open Interactive Asset Map
+    await tester.tap(find.byKey(const Key('nav-tab-community')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('community-open-map')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('community-map-screen')), findsOneWidget);
+    // Available filter shows only the 2 available assets by default
+    expect(find.text('2 locations'), findsOneWidget);
+    expect(find.byKey(const Key('map-marker-map-blore')), findsOneWidget);
+    expect(find.byKey(const Key('map-marker-map-chennai')), findsOneWidget);
+    expect(find.byKey(const Key('map-marker-map-reserved')), findsNothing);
+
+    // Tapping Chennai marker updates selected callout card
+    await tester.tap(find.byKey(const Key('map-marker-map-chennai')));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('map-selected-card')),
+        matching: find.text('Coastal Ivory'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('map-selected-card')),
+        matching: find.text('Boat Club Gallery · Chennai'),
+      ),
+      findsOneWidget,
+    );
+
+    // Tapping View Details opens AssetDetailsScreen
+    await tester.tap(find.byKey(const Key('map-view-details')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('asset-details-screen')), findsOneWidget);
+    expect(find.text('Coastal Ivory'), findsWidgets);
   });
 }

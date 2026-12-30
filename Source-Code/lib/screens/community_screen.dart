@@ -2,12 +2,14 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/paint_catalog.dart';
 import '../models/paint_color.dart';
+import '../services/asset_repository.dart';
 import '../state/home_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/assetra_logo.dart';
 import '../widgets/atelier_components.dart';
 import '../widgets/color_swatch.dart';
 import '../widgets/room_preview.dart';
+import 'community_map_screen.dart';
 
 class _CommunityShowcase {
   const _CommunityShowcase({
@@ -86,10 +88,12 @@ class CommunityScreen extends StatefulWidget {
     super.key,
     required this.state,
     required this.onOpenPreview,
+    this.repository,
   });
 
   final HomeState state;
   final VoidCallback onOpenPreview;
+  final AssetRepository? repository;
 
   @override
   State<CommunityScreen> createState() => _CommunityScreenState();
@@ -129,6 +133,18 @@ class _CommunityScreenState extends State<CommunityScreen> {
     widget.onOpenPreview();
   }
 
+  void _openCommunityMap() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => CommunityMapScreen(
+          state: widget.state,
+          repository: widget.repository ?? AssetRepository(),
+          onOpenPreview: widget.onOpenPreview,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -142,6 +158,22 @@ class _CommunityScreenState extends State<CommunityScreen> {
         ),
         titleSpacing: 10,
         title: const Text('Community'),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: IconButton.filledTonal(
+              key: const Key('community-map-icon'),
+              tooltip: 'Community map',
+              onPressed: _openCommunityMap,
+              style: IconButton.styleFrom(
+                backgroundColor: AppColors.sageTint,
+                foregroundColor: AppColors.forestDeep,
+                side: const BorderSide(color: AppColors.goldBorder),
+              ),
+              icon: const Icon(Icons.map_outlined),
+            ),
+          ),
+        ],
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(AppSpacing.md, 6, AppSpacing.md, 24),
@@ -154,44 +186,67 @@ class _CommunityScreenState extends State<CommunityScreen> {
               end: Alignment.bottomRight,
               colors: [AppColors.forestDeep, AppColors.forest],
             ),
-            child: Row(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(
-                      color: AppColors.goldBright.withValues(alpha: 0.5),
+                Row(
+                  children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: AppColors.goldBright.withValues(alpha: 0.5),
+                        ),
+                      ),
+                      child: const Icon(
+                        Icons.auto_awesome_rounded,
+                        color: AppColors.goldBright,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Community Lookbook',
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              color: AppColors.ivoryCard,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            'Tap any space below to try its shade in your own room preview.',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: AppColors.sageTint,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  key: const Key('community-open-map'),
+                  onPressed: _openCommunityMap,
+                  style: OutlinedButton.styleFrom(
+                    backgroundColor: Colors.white.withValues(alpha: 0.10),
+                    foregroundColor: AppColors.ivoryCard,
+                    side: BorderSide(
+                      color: AppColors.goldBright.withValues(alpha: 0.55),
                     ),
                   ),
-                  child: const Icon(
-                    Icons.auto_awesome_rounded,
+                  icon: const Icon(
+                    Icons.map_outlined,
+                    size: 18,
                     color: AppColors.goldBright,
                   ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Community Lookbook',
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          color: AppColors.ivoryCard,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        'Tap any space below to try its shade in your own room preview.',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: AppColors.sageTint,
-                        ),
-                      ),
-                    ],
-                  ),
+                  label: const Text('Explore Interactive Asset Map'),
                 ),
               ],
             ),
